@@ -1,0 +1,302 @@
+import 'package:flutter/material.dart';
+
+import '../api/auth.dart';
+import '../data/db.dart';
+import '../data/sync.dart';
+import '../l10n/strings.dart';
+import 'add_paper.dart';
+import 'offline_screen.dart';
+import 'paper_details.dart';
+
+/// The main screen: library views on the left, papers in the middle, the chosen paper on the right.
+class LibraryScreen extends StatefulWidget {
+  const LibraryScreen({super.key, required this.onSignedOut});
+  final VoidCallback onSignedOut;
+  @override
+  State<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends State<LibraryScreen> {
+  final _db = Db.instance;
+  String _view = 'all';
+  String _search = '';
+  String _sort = 'added';
+  String? _selected;
+  final _searchCtl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _db.addListener(_refresh);
+    Sync.instance.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    _db.removeListener(_refresh);
+    Sync.instance.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _wide => MediaQuery.sizeOf(context).width >= 1000;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    final docs = _db.documents(view: _view, search: _search, sort: _sort);
+    if (_selected != null && _db.document(_selected!) == null) _selected = null;
+
+    final list = _PaperList(
+      docs: docs,
+      selected: _selected,
+      onTap: (id) {
+        if (_wide) {
+          setState(() => _selected = id);
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => Scaffold(appBar: AppBar(), body: PaperDetails(docId: id))));
+        }
+      },
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('M2'),
+        actions: [
+          SizedBox(
+            width: 320,
+            child: TextField(
+              controller: _searchCtl,
+              decoration: InputDecoration(
+                hintText: t['library.search'],
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() {
+                              _searchCtl.clear();
+                              _search = '';
+                            })),
+                isDense: true,
+                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(24))),
+              ),
+              onChanged: (v) => setState(() => _search = v),
+            ),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<String>(
+            tooltip: t['library.sort'],
+            icon: const Icon(Icons.sort),
+            initialValue: _sort,
+            onSelected: (v) => setState(() => _sort = v),
+            itemBuilder: (_) => [
+              for (final s in ['added', 'title', 'author', 'year'])
+                PopupMenuItem(value: s, child: Text(t['sort.$s'])),
+            ],
+          ),
+          IconButton(
+            tooltip: t['add.title'],
+            icon: const Icon(Icons.add),
+            onPressed: () => showAddPaper(context, folderId: _view.startsWith('folder:') ? _view.substring(7) : null),
+          ),
+          const _SyncButton(),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'offline') {
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfflineScreen()));
+              } else if (v == 'signout') {
+                final yes = await confirm(context, t['signout.confirm']);
+                if (yes) {
+                  await Auth.instance.signOut();
+                  _db.wipe();
+                  widget.onSignedOut();
+                }
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'offline', child: Text(t['menu.offline'])),
+              PopupMenuItem(value: 'signout', child: Text(t['menu.signout'])),
+            ],
+          ),
+        ],
+      ),
+      body: Row(children: [
+        SizedBox(width: 260, child: _Sidebar(view: _view, onView: (v) => setState(() {
+              _view = v;
+              _selected = null;
+            }))),
+        const VerticalDivider(width: 1),
+        Expanded(child: list),
+        if (_wide) ...[
+          const VerticalDivider(width: 1),
+          SizedBox(
+            width: 420,
+            child: _selected == null
+                ? Center(child: Text(t['details.none'], style: TextStyle(color: Theme.of(context).colorScheme.outline)))
+                : PaperDetails(key: ValueKey(_selected), docId: _selected!),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+Future<bool> confirm(BuildContext context, String message, {String? ok}) async {
+  final t = Strings.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          content: Text(message),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t['common.cancel'])),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(ok ?? t['common.ok'])),
+          ],
+        ),
+      ) ??
+      false;
+}
+
+class _SyncButton extends StatelessWidget {
+  const _SyncButton();
+  @override
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: Listenable.merge([Sync.instance, Db.instance]), builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
+    final t = Strings.of(context);
+    final s = Sync.instance;
+    final pending = Db.instance.pendingCount;
+    final (icon, tip) = switch (s.state) {
+      SyncState.syncing => (null, s.downloadTotal > 0 ? t.f('sync.downloading', {'n': s.downloadDone, 'of': s.downloadTotal}) : t['sync.syncing']),
+      SyncState.offline => (Icons.cloud_off, t['sync.offline']),
+      SyncState.error => (Icons.sync_problem, t['sync.error']),
+      SyncState.signedOut => (Icons.sync_problem, t['sync.signedOut']),
+      SyncState.idle => (pending > 0 ? Icons.cloud_upload : Icons.cloud_done, pending > 0 ? t.f('sync.pending', {'n': pending}) : t['sync.done']),
+    };
+    return IconButton(
+      tooltip: tip,
+      onPressed: () {
+        if (s.state == SyncState.idle || s.state == SyncState.offline) {
+          s.run();
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfflineScreen()));
+        }
+      },
+      icon: icon == null
+          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+          : Badge(isLabelVisible: pending > 0, label: Text('$pending'), child: Icon(icon)),
+    );
+  }
+}
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({required this.view, required this.onView});
+  final String view;
+  final ValueChanged<String> onView;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    final db = Db.instance;
+    final folders = db.folders();
+    final groups = db.groups();
+    final tags = db.tags();
+
+    Widget item(String v, IconData icon, String label, {int? count, double indent = 0}) => ListTile(
+          dense: true,
+          selected: view == v,
+          contentPadding: EdgeInsets.only(left: 16 + indent, right: 16),
+          leading: Icon(icon, size: 20),
+          title: Text(label, overflow: TextOverflow.ellipsis),
+          trailing: count == null ? null : Text('$count', style: Theme.of(context).textTheme.labelSmall),
+          onTap: () => onView(v),
+        );
+
+    List<Widget> tree(String? parent, double indent) => [
+          for (final f in folders.where((f) => f['parent_id'] == parent)) ...[
+            item('folder:${f['id']}', f['offline'] == 1 ? Icons.folder_special : Icons.folder_outlined, f['name'] as String,
+                indent: indent),
+            ...tree(f['id'] as String, indent + 16),
+          ],
+        ];
+
+    Widget header(String text, {Widget? action}) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
+          child: Row(children: [
+            Expanded(child: Text(text, style: Theme.of(context).textTheme.labelMedium)),
+            ?action,
+          ]),
+        );
+
+    return ListView(children: [
+      item('all', Icons.library_books_outlined, t['view.all']),
+      item('recent', Icons.schedule, t['view.recent']),
+      item('favourites', Icons.star_outline, t['view.favourites']),
+      item('unread', Icons.mark_email_unread_outlined, t['view.unread']),
+      item('trash', Icons.delete_outline, t['view.trash']),
+      header(t['view.folders'],
+          action: IconButton(
+            icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+            tooltip: t['folder.new'],
+            onPressed: () => newFolderDialog(context),
+          )),
+      ...tree(null, 0),
+      if (groups.isNotEmpty) header(t['view.groups']),
+      for (final g in groups) item('group:${g['id']}', Icons.group_outlined, g['name'] as String),
+      if (tags.isNotEmpty) header(t['view.tags']),
+      for (final tag in tags) item('tag:$tag', Icons.label_outline, tag),
+    ]);
+  }
+}
+
+class _PaperList extends StatelessWidget {
+  const _PaperList({required this.docs, required this.selected, required this.onTap});
+  final List<Map<String, dynamic>> docs;
+  final String? selected;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    final theme = Theme.of(context);
+    if (docs.isEmpty) {
+      final loading = Sync.instance.state == SyncState.syncing && Sync.instance.lastSync == null;
+      return Center(
+          child: Text(loading ? t['common.loading'] : t['library.empty'], style: TextStyle(color: theme.colorScheme.outline)));
+    }
+    return ListView.separated(
+      itemCount: docs.length,
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (context, i) {
+        final d = docs[i];
+        final id = d['id'] as String;
+        final unread = d['read'] != true;
+        final meta = [d['source'], d['year']].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
+        return ListTile(
+          selected: id == selected,
+          onTap: () => onTap(id),
+          leading: Icon(
+            !(d['_has_file'] as bool)
+                ? Icons.description_outlined
+                : (d['_offline'] as bool)
+                    ? Icons.offline_pin
+                    : Icons.picture_as_pdf_outlined,
+            color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
+          ),
+          title: Text((d['title'] as String?)?.trim().isNotEmpty == true ? d['title'] as String : t['paper.untitled'],
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: unread ? FontWeight.w600 : FontWeight.normal)),
+          subtitle: Text([Db.authorsText(d), meta].where((s) => s.isNotEmpty).join('\n'),
+              maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: d['starred'] == true ? Icon(Icons.star, color: Colors.amber.shade700, size: 20) : null,
+        );
+      },
+    );
+  }
+}
