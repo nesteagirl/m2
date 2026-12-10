@@ -22,8 +22,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String _view = 'all';
   String _search = '';
   String _sort = 'added';
+  // The left panel (views, folders, groups, tags) can be hidden for more room; remembered on the tablet.
+  late bool _sidebar = _db.meta('sidebar_hidden') != '1';
   String? _selected;
   final _searchCtl = TextEditingController();
+  final _online = GlobalKey<OnlineSearchPaneState>();
+
+  /// What the search box searches: 'library' (as you type), 'mendeley' or 'scopus' (on Enter).
+  late String _source = switch (_db.meta('search_source')) {
+    'scopus' => 'scopus',
+    'mendeley' => 'mendeley',
+    _ => 'library',
+  };
+
+  void _setSource(String v) {
+    setState(() {
+      // Words typed for an online search mean nothing in the library: start the library afresh.
+      if (v == 'library' && _source != 'library') _searchCtl.clear();
+      _source = v;
+      _search = v == 'library' ? _searchCtl.text : '';
+    });
+    _db.setMeta('search_source', v == 'library' ? null : v);
+    if (v != 'library' && _searchCtl.text.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _online.currentState?.search(_searchCtl.text));
+    }
+  }
 
   @override
   void initState() {
@@ -60,54 +83,94 @@ class _LibraryScreenState extends State<LibraryScreen> {
         if (_wide) {
           setState(() => _selected = id);
         } else {
-          Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => Scaffold(appBar: AppBar(), body: PaperDetails(docId: id))));
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                appBar: AppBar(),
+                body: PaperDetails(docId: id),
+              ),
+            ),
+          );
         }
       },
     );
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: Icon(_sidebar ? Icons.menu_open : Icons.menu),
+          tooltip: _sidebar ? t['sidebar.hide'] : t['sidebar.show'],
+          onPressed: () {
+            setState(() => _sidebar = !_sidebar);
+            _db.setMeta('sidebar_hidden', _sidebar ? null : '1');
+          },
+        ),
         title: const Text('M2'),
         actions: [
           SizedBox(
-            width: 320,
+            width: (MediaQuery.sizeOf(context).width * 0.45).clamp(320.0, 560.0),
             child: TextField(
               controller: _searchCtl,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: t['library.search'],
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _search.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(() {
-                              _searchCtl.clear();
-                              _search = '';
-                            })),
+                hintText: t['search.hint.$_source'],
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.only(left: 12, right: 4),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _source,
+                      isDense: true,
+                      borderRadius: BorderRadius.circular(12),
+                      onChanged: (v) => _setSource(v!),
+                      items: [
+                        DropdownMenuItem(value: 'library', child: Text(t['src.library'])),
+                        DropdownMenuItem(value: 'mendeley', child: Text(t['src.mendeley'])),
+                        const DropdownMenuItem(value: 'scopus', child: Text('Scopus')),
+                      ],
+                    ),
+                  ),
+                ),
+                suffixIcon: IconButton(
+                  icon: Icon(_searchCtl.text.isEmpty ? Icons.search : Icons.close),
+                  tooltip: _searchCtl.text.isEmpty ? null : t['common.clear'],
+                  onPressed: () => _searchCtl.text.isEmpty
+                      ? (_source == 'library' ? null : _online.currentState?.search(_searchCtl.text))
+                      : setState(() {
+                          _searchCtl.clear();
+                          _search = '';
+                        }),
+                ),
                 isDense: true,
                 border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(24))),
               ),
-              onChanged: (v) => setState(() => _search = v),
+              onChanged: (v) => setState(() {
+                if (_source == 'library') _search = v;
+              }),
+              onSubmitted: (v) {
+                if (_source != 'library') _online.currentState?.search(v);
+              },
             ),
           ),
           const SizedBox(width: 8),
-          PopupMenuButton<String>(
-            tooltip: t['library.sort'],
-            icon: const Icon(Icons.sort),
-            initialValue: _sort,
-            onSelected: (v) => setState(() => _sort = v),
-            itemBuilder: (_) => [
-              for (final s in ['added', 'title', 'author', 'year'])
-                PopupMenuItem(value: s, child: Text(t['sort.$s'])),
-            ],
-          ),
+          if (_source == 'library')
+            PopupMenuButton<String>(
+              tooltip: t['library.sort'],
+              icon: const Icon(Icons.sort),
+              initialValue: _sort,
+              onSelected: (v) => setState(() => _sort = v),
+              itemBuilder: (_) => [
+                for (final s in ['added', 'title', 'author', 'year'])
+                  PopupMenuItem(value: s, child: Text(t['sort.$s'])),
+              ],
+            ),
           IconButton(
             tooltip: t['add.title'],
             icon: const Icon(Icons.add),
-            onPressed: () => showAddPaper(context,
-                folderId: _view.startsWith('folder:') ? _view.substring(7) : null,
-                groupId: _view.startsWith('group:') ? _view.substring(6) : null),
+            onPressed: () => showAddPaper(
+              context,
+              folderId: _view.startsWith('folder:') ? _view.substring(7) : null,
+              groupId: _view.startsWith('group:') ? _view.substring(6) : null,
+            ),
           ),
           const _SyncButton(),
           PopupMenuButton<String>(
@@ -136,23 +199,49 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ],
       ),
-      body: Row(children: [
-        SizedBox(width: 260 * _grow, child: _Sidebar(view: _view, onView: (v) => setState(() {
-              _view = v;
-              _selected = null;
-            }))),
-        const VerticalDivider(width: 1),
-        Expanded(child: list),
-        if (_wide) ...[
-          const VerticalDivider(width: 1),
-          SizedBox(
-            width: 420 * _grow,
-            child: _selected == null
-                ? Center(child: Text(t['details.none'], style: TextStyle(color: Theme.of(context).colorScheme.outline)))
-                : PaperDetails(key: ValueKey(_selected), docId: _selected!),
-          ),
+      body: Row(
+        children: [
+          if (_sidebar) ...[
+            SizedBox(
+              width: 260 * _grow,
+              child: _Sidebar(
+                view: _view,
+                onView: (v) {
+                  // Picking a library view goes back to searching the library.
+                  if (_source != 'library') _setSource('library');
+                  setState(() {
+                    _view = v;
+                    _selected = null;
+                  });
+                },
+              ),
+            ),
+            const VerticalDivider(width: 1),
+          ],
+          if (_source != 'library')
+            Expanded(
+              child: OnlineSearchPane(
+                key: _online,
+                scopus: _source == 'scopus',
+                folderId: _view.startsWith('folder:') ? _view.substring(7) : null,
+                groupId: _view.startsWith('group:') ? _view.substring(6) : null,
+              ),
+            )
+          else
+            Expanded(child: list),
+          if (_wide && _source == 'library') ...[
+            const VerticalDivider(width: 1),
+            SizedBox(
+              width: 420 * _grow,
+              child: _selected == null
+                  ? Center(
+                      child: Text(t['details.none'], style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+                    )
+                  : PaperDetails(key: ValueKey(_selected), docId: _selected!),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -175,19 +264,27 @@ Future<bool> confirm(BuildContext context, String message, {String? ok}) async {
 class _SyncButton extends StatelessWidget {
   const _SyncButton();
   @override
-  Widget build(BuildContext context) =>
-      ListenableBuilder(listenable: Listenable.merge([Sync.instance, Db.instance]), builder: (context, _) => _build(context));
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([Sync.instance, Db.instance]),
+    builder: (context, _) => _build(context),
+  );
 
   Widget _build(BuildContext context) {
     final t = Strings.of(context);
     final s = Sync.instance;
     final pending = Db.instance.pendingCount;
     final (icon, tip) = switch (s.state) {
-      SyncState.syncing => (null, s.downloadTotal > 0 ? t.f('sync.downloading', {'n': s.downloadDone, 'of': s.downloadTotal}) : t['sync.syncing']),
+      SyncState.syncing => (
+        null,
+        s.downloadTotal > 0 ? t.f('sync.downloading', {'n': s.downloadDone, 'of': s.downloadTotal}) : t['sync.syncing'],
+      ),
       SyncState.offline => (Icons.cloud_off, t['sync.offline']),
       SyncState.error => (Icons.sync_problem, t['sync.error']),
       SyncState.signedOut => (Icons.sync_problem, t['sync.signedOut']),
-      SyncState.idle => (pending > 0 ? Icons.cloud_upload : Icons.cloud_done, pending > 0 ? t.f('sync.pending', {'n': pending}) : t['sync.done']),
+      SyncState.idle => (
+        pending > 0 ? Icons.cloud_upload : Icons.cloud_done,
+        pending > 0 ? t.f('sync.pending', {'n': pending}) : t['sync.done'],
+      ),
     };
     return IconButton(
       tooltip: tip,
@@ -219,49 +316,59 @@ class _Sidebar extends StatelessWidget {
     final tags = db.tags();
 
     Widget item(String v, IconData icon, String label, {int? count, double indent = 0}) => ListTile(
-          dense: true,
-          selected: view == v,
-          contentPadding: EdgeInsets.only(left: 16 + indent, right: 16),
-          leading: Icon(icon, size: 20),
-          title: Text(label, overflow: TextOverflow.ellipsis),
-          trailing: count == null ? null : Text('$count', style: Theme.of(context).textTheme.labelSmall),
-          onTap: () => onView(v),
-        );
+      dense: true,
+      selected: view == v,
+      contentPadding: EdgeInsets.only(left: 16 + indent, right: 16),
+      leading: Icon(icon, size: 20),
+      title: Text(label, overflow: TextOverflow.ellipsis),
+      trailing: count == null ? null : Text('$count', style: Theme.of(context).textTheme.labelSmall),
+      onTap: () => onView(v),
+    );
 
     List<Widget> tree(String? parent, double indent) => [
-          for (final f in folders.where((f) => f['parent_id'] == parent)) ...[
-            item('folder:${f['id']}', f['offline'] == 1 ? Icons.folder_special : Icons.folder_outlined, f['name'] as String,
-                indent: indent),
-            ...tree(f['id'] as String, indent + 16),
-          ],
-        ];
+      for (final f in folders.where((f) => f['parent_id'] == parent)) ...[
+        item(
+          'folder:${f['id']}',
+          f['offline'] == 1 ? Icons.folder_special : Icons.folder_outlined,
+          f['name'] as String,
+          indent: indent,
+        ),
+        ...tree(f['id'] as String, indent + 16),
+      ],
+    ];
 
     Widget header(String text, {Widget? action}) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-          child: Row(children: [
-            Expanded(child: Text(text, style: Theme.of(context).textTheme.labelMedium)),
-            ?action,
-          ]),
-        );
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.labelMedium)),
+          ?action,
+        ],
+      ),
+    );
 
-    return ListView(children: [
-      item('all', Icons.library_books_outlined, t['view.all']),
-      item('recent', Icons.schedule, t['view.recent']),
-      item('favourites', Icons.star_outline, t['view.favourites']),
-      item('unread', Icons.mark_email_unread_outlined, t['view.unread']),
-      item('trash', Icons.delete_outline, t['view.trash']),
-      header(t['view.folders'],
+    return ListView(
+      children: [
+        item('all', Icons.library_books_outlined, t['view.all']),
+        item('recent', Icons.schedule, t['view.recent']),
+        item('favourites', Icons.star_outline, t['view.favourites']),
+        item('unread', Icons.mark_email_unread_outlined, t['view.unread']),
+        item('trash', Icons.delete_outline, t['view.trash']),
+        header(
+          t['view.folders'],
           action: IconButton(
             icon: const Icon(Icons.create_new_folder_outlined, size: 20),
             tooltip: t['folder.new'],
             onPressed: () => newFolderDialog(context),
-          )),
-      ...tree(null, 0),
-      if (groups.isNotEmpty) header(t['view.groups']),
-      for (final g in groups) item('group:${g['id']}', Icons.group_outlined, g['name'] as String),
-      if (tags.isNotEmpty) header(t['view.tags']),
-      for (final tag in tags) item('tag:$tag', Icons.label_outline, tag),
-    ]);
+          ),
+        ),
+        ...tree(null, 0),
+        if (groups.isNotEmpty) header(t['view.groups']),
+        for (final g in groups) item('group:${g['id']}', Icons.group_outlined, g['name'] as String),
+        if (tags.isNotEmpty) header(t['view.tags']),
+        for (final tag in tags) item('tag:$tag', Icons.label_outline, tag),
+      ],
+    );
   }
 }
 
@@ -278,7 +385,11 @@ class _PaperList extends StatelessWidget {
     if (docs.isEmpty) {
       final loading = Sync.instance.state == SyncState.syncing && Sync.instance.lastSync == null;
       return Center(
-          child: Text(loading ? t['common.loading'] : t['library.empty'], style: TextStyle(color: theme.colorScheme.outline)));
+        child: Text(
+          loading ? t['common.loading'] : t['library.empty'],
+          style: TextStyle(color: theme.colorScheme.outline),
+        ),
+      );
     }
     return ListView.separated(
       itemCount: docs.length,
@@ -295,16 +406,21 @@ class _PaperList extends StatelessWidget {
             !(d['_has_file'] as bool)
                 ? Icons.description_outlined
                 : (d['_offline'] as bool)
-                    ? Icons.offline_pin
-                    : Icons.picture_as_pdf_outlined,
+                ? Icons.offline_pin
+                : Icons.picture_as_pdf_outlined,
             color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
           ),
-          title: Text((d['title'] as String?)?.trim().isNotEmpty == true ? d['title'] as String : t['paper.untitled'],
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: unread ? FontWeight.w600 : FontWeight.normal)),
-          subtitle: Text([Db.authorsText(d), meta].where((s) => s.isNotEmpty).join('\n'),
-              maxLines: 2, overflow: TextOverflow.ellipsis),
+          title: Text(
+            (d['title'] as String?)?.trim().isNotEmpty == true ? d['title'] as String : t['paper.untitled'],
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontWeight: unread ? FontWeight.w600 : FontWeight.normal),
+          ),
+          subtitle: Text(
+            [Db.authorsText(d), meta].where((s) => s.isNotEmpty).join('\n'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           trailing: d['starred'] == true ? Icon(Icons.star, color: Colors.amber.shade700, size: 20) : null,
         );
       },

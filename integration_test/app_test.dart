@@ -268,14 +268,15 @@ void main() {
     // ------------------------------------------------------------------ search online
     step('Search online and add a result');
     final before = Db.instance.documents(view: 'all').map((d) => d['id']).toSet();
-    await tap(t, find.byTooltip('Add paper'));
-    await tap(t, find.text('Search online'));
+    await tap(t, find.descendant(of: find.byType(AppBar), matching: find.text('My library')).first);
+    await tap(t, find.text('Mendeley').last);
+    await tap(t, find.byType(TextField).first);
     await t.enterText(find.byType(TextField).first, 'learning representations by back-propagating errors');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.testTextInput.receiveAction(TextInputAction.search);
     await waitFor(t, find.text('Add'), seconds: 30);
-    await tap(t, find.text('Add'));
+    await tap(t, find.text('Add').first);
     expect(find.byIcon(Icons.check), findsWidgets);
-    await t.pageBack();
+    await tap(t, find.text('All papers'));
     await pumpFor(t);
     await syncNow(t);
     final searchAdded = Db.instance.documents(view: 'all').where((d) => !before.contains(d['id'])).toList();

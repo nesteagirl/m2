@@ -20,6 +20,19 @@ int shownTotal(WidgetTester t) {
   return int.tryParse(txt.split(' of ').last) ?? -1;
 }
 
+/// Chooses what the main search box searches: 'My library', 'Mendeley' or 'Scopus'.
+Future<void> pickSource(WidgetTester t, String from, String to) async {
+  await tap(t, find.descendant(of: find.byType(AppBar), matching: find.text(from)).first);
+  await tap(t, find.text(to).last);
+}
+
+Future<void> searchFor(WidgetTester t, String text) async {
+  await tap(t, find.byType(TextField).first);
+  await t.enterText(find.byType(TextField).first, text);
+  await t.testTextInput.receiveAction(TextInputAction.search);
+  await pumpFor(t, 300);
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -33,14 +46,10 @@ void main() {
     Db.instance.setMeta('scopus_filters', null);
 
     step('No key yet: Scopus asks for one');
-    await tap(t, find.byTooltip('Add paper'));
-    await tap(t, find.text('Search online'));
-    await tap(t, find.text('Scopus'));
-    await t.enterText(find.byType(TextField).first, 'market entry');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    expect(find.text('My library'), findsOneWidget);
+    await pickSource(t, 'My library', 'Scopus');
+    await searchFor(t, 'market entry');
     await waitFor(t, find.textContaining('Enter your Scopus key first'));
-    await t.pageBack();
-    await pumpFor(t);
 
     step('Menu → Scopus key');
     await tap(t, find.byType(PopupMenuButton<String>).last);
@@ -50,11 +59,7 @@ void main() {
     expect(await Scopus.instance.key(), scopusKey);
 
     step('Plain search');
-    await tap(t, find.byTooltip('Add paper'));
-    await tap(t, find.text('Search online'));
-    expect(find.text('Scopus'), findsOneWidget);
-    await t.enterText(find.byType(TextField).first, 'market entry');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await searchFor(t, 'market entry');
     await waitFor(t, find.textContaining(RegExp(r'^25 of \d+$')), seconds: 40);
     final all = shownTotal(t);
     step('  total $all');
@@ -102,8 +107,6 @@ void main() {
     final ticks = find.byIcon(Icons.check).evaluate().length;
     await tap(t, find.text('Add').first);
     expect(find.byIcon(Icons.check).evaluate().length, ticks + 1);
-    await t.pageBack();
-    await pumpFor(t);
     await syncNow(t);
     final added = Db.instance.documents(view: 'all').where((d) => !before.contains(d['id'])).single;
     final id = added['id'] as String;
@@ -113,15 +116,48 @@ void main() {
     expect(s.keys.where((k) => k.startsWith('_')), isEmpty);
 
     step('Filters are remembered');
-    await tap(t, find.byTooltip('Add paper'));
-    await tap(t, find.text('Search online'));
+    await pickSource(t, 'Scopus', 'Mendeley');
+    await pickSource(t, 'Mendeley', 'Scopus');
     expect(find.text('4'), findsWidgets);
     await tap(t, find.text('Filters'));
     await tap(t, find.text('Clear all'));
     await tap(t, find.text('Apply'));
     expect(Db.instance.meta('scopus_filters'), contains('"docType":[]'));
-    await t.pageBack();
+
+    step('Mendeley search in the same box');
+    await pickSource(t, 'Scopus', 'Mendeley');
+    await searchFor(t, 'diffusion of innovations');
+    await waitFor(t, find.text('Add'), seconds: 40);
+    expect(find.text('Filters'), findsNothing);
+
+    step('Back to My library: typing filters my papers again');
+    await pickSource(t, 'Mendeley', 'My library');
+    expect(find.text('No papers here.'), findsNothing, reason: 'old online search words still filtering the library');
+    final mine = Db.instance.documents(view: 'all').first['title'] as String;
+    final word = mine.split(' ').firstWhere((w) => w.length > 5, orElse: () => mine.split(' ').first);
+    await tap(t, find.byType(TextField).first);
+    await t.enterText(find.byType(TextField).first, word);
     await pumpFor(t);
+    final fields = find.byType(TextField).evaluate().map((e) => (e.widget as TextField).controller?.text).toList();
+    step('  word "$word"; text boxes: $fields; db finds ${Db.instance.documents(view: 'all', search: word).length}');
+    await waitFor(t, find.text(mine.trim(), skipOffstage: false), seconds: 5);
+    await tap(t, find.byIcon(Icons.close));
+
+    step('Picking a folder or view returns to My library');
+    await pickSource(t, 'My library', 'Scopus');
+    await tap(t, find.text('Favourites'));
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('My library')), findsOneWidget);
+    await tap(t, find.text('All papers'));
+
+    step('Hide and show the side panel');
+    await tap(t, find.byTooltip('Hide side panel'));
+    expect(find.text('Favourites'), findsNothing);
+    expect(Db.instance.meta('sidebar_hidden'), '1');
+    debugPrint('M2TEST SHOT nosidebar');
+    await pumpFor(t, 4000);
+    await tap(t, find.byTooltip('Show side panel'));
+    expect(find.text('Favourites'), findsOneWidget);
+    expect(Db.instance.meta('sidebar_hidden'), isNull);
 
     step('Delete the test paper');
     await Mendeley.instance.delete('/documents/$id');
