@@ -20,7 +20,7 @@ int shownTotal(WidgetTester t) {
   return int.tryParse(txt.split(' of ').last) ?? -1;
 }
 
-/// Chooses what the main search box searches: 'My library', 'Mendeley' or 'Scopus'.
+/// Chooses what the main search box searches: 'My library', 'Mendeley catalogue' or 'Scopus'.
 Future<void> pickSource(WidgetTester t, String from, String to) async {
   await tap(t, find.descendant(of: find.byType(AppBar), matching: find.text(from)).first);
   await tap(t, find.text(to).last);
@@ -76,14 +76,17 @@ void main() {
     await tap(t, find.widgetWithText(FilterChip, 'Article'));
     await tap(t, find.widgetWithText(FilterChip, 'Business, Management and Accounting'));
     await tap(t, find.text('Open access only'));
+    step('  chips selected: ${find.byType(FilterChip).evaluate().where((e) => (e.widget as FilterChip).selected).map((e) => ((e.widget as FilterChip).label as Text).data).toList()}');
     expect(t.takeException(), isNull);
     debugPrint('M2TEST SHOT filters');
     await pumpFor(t, 5000);
     await tap(t, find.text('Apply'), 300);
-    await waitFor(t, find.textContaining(' of '), seconds: 40);
-    await pumpFor(t, 1000);
+    // Wait for the filtered answer from Scopus (the old count stays on screen until it arrives).
+    for (var i = 0; i < 200 && (shownTotal(t) == all || shownTotal(t) == -1); i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
     final filtered = shownTotal(t);
-    step('  filtered total $filtered');
+    step('  filtered total $filtered; saved filters: ${Db.instance.meta('scopus_filters')}');
     expect(filtered, inInclusiveRange(1, all - 1));
     expect(find.text('4'), findsWidgets); // the Filters badge: 4 filters in use
 
@@ -116,8 +119,8 @@ void main() {
     expect(s.keys.where((k) => k.startsWith('_')), isEmpty);
 
     step('Filters are remembered');
-    await pickSource(t, 'Scopus', 'Mendeley');
-    await pickSource(t, 'Mendeley', 'Scopus');
+    await pickSource(t, 'Scopus', 'Mendeley catalogue');
+    await pickSource(t, 'Mendeley catalogue', 'Scopus');
     expect(find.text('4'), findsWidgets);
     await tap(t, find.text('Filters'));
     await tap(t, find.text('Clear all'));
@@ -125,13 +128,13 @@ void main() {
     expect(Db.instance.meta('scopus_filters'), contains('"docType":[]'));
 
     step('Mendeley search in the same box');
-    await pickSource(t, 'Scopus', 'Mendeley');
+    await pickSource(t, 'Scopus', 'Mendeley catalogue');
     await searchFor(t, 'diffusion of innovations');
     await waitFor(t, find.text('Add'), seconds: 40);
     expect(find.text('Filters'), findsNothing);
 
     step('Back to My library: typing filters my papers again');
-    await pickSource(t, 'Mendeley', 'My library');
+    await pickSource(t, 'Mendeley catalogue', 'My library');
     expect(find.text('No papers here.'), findsNothing, reason: 'old online search words still filtering the library');
     final mine = Db.instance.documents(view: 'all').first['title'] as String;
     final word = mine.split(' ').firstWhere((w) => w.length > 5, orElse: () => mine.split(' ').first);
