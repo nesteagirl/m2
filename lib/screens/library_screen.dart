@@ -116,6 +116,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfflineScreen()));
               } else if (v == 'textSize') {
                 showTextSizeDialog(context);
+              } else if (v == 'scopus') {
+                showScopusKeyDialog(context);
               } else if (v == 'signout') {
                 final yes = await confirm(context, t['signout.confirm']);
                 if (yes) {
@@ -128,6 +130,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             itemBuilder: (_) => [
               PopupMenuItem(value: 'offline', child: Text(t['menu.offline'])),
               PopupMenuItem(value: 'textSize', child: Text(t['menu.textSize'])),
+              PopupMenuItem(value: 'scopus', child: Text(t['menu.scopus'])),
               PopupMenuItem(value: 'signout', child: Text(t['menu.signout'])),
             ],
           ),

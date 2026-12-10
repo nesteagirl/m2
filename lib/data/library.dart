@@ -65,6 +65,7 @@ class Library {
     final clean = Map<String, dynamic>.from(fields)
       ..removeWhere((k, v) => const {'id', 'profile_id', 'link', 'reader_count', 'reader_count_by_academic_status',
             'reader_count_by_subdiscipline', 'reader_count_by_country', 'group_count', 'has_pdf', 'score'}.contains(k) ||
+          k.startsWith('_') ||
           v == null);
     clean['type'] ??= 'journal';
     final doc = {

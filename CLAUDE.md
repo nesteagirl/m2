@@ -68,6 +68,17 @@ Group libraries: tested 12/11/2026 with integration_test/group_test.dart against
 - Text size (menu): 80-160 % on top of the tablet's own setting, kept on the tablet. PDF pages are
   zoomed in the reader as before. Tested with integration_test/text_size_test.dart.
 
+## Scopus search
+
+- Search online has a Mendeley / Scopus switch. Each person enters their own Elsevier key (menu → Scopus key),
+  kept in the tablet's secure storage. Brian's key is in ~/.secrets/scopus-key.txt; it works without an
+  institution token, gives the STANDARD view only (no abstracts) and no filter counts (facets refused).
+- Filters (years, document type, subject area, source type, language, open access, final versions, journal,
+  author, affiliation, country, keyword, funder) and sort are added to the Scopus query and remembered on the
+  tablet. Adding a result with a DOI lets Mendeley fill in the full details.
+- Tested with integration_test/scopus_test.dart (pass --dart-define=M2_TEST_SCOPUS_KEY=…); totals match a
+  direct Scopus query.
+
 ## Not built yet
 
 Sharing a PDF into M2 from another app.
