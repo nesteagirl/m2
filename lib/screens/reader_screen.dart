@@ -67,6 +67,34 @@ class _ReaderScreenState extends State<ReaderScreen> {
       setState(() {});
       if (_controller.isReady) _controller.invalidate();
     }
+    _loadQuotes();
+  }
+
+  /// The words under each highlight, read from the PDF (Mendeley stores only the boxes).
+  final _quotes = <String, String>{};
+
+  Future<void> _loadQuotes() async {
+    if (!_controller.isReady) return;
+    var changed = false;
+    for (final a in _anns.where((a) => a['type'] == 'highlight' && !_quotes.containsKey(a['id']))) {
+      final words = <String>[];
+      for (final pos in (a['positions'] as List).cast<Map>()) {
+        final page = _page(pos['page'] as int);
+        if (page == null) continue;
+        final r = PageGeometry.fromMendeley(pos, page);
+        final text = await page.loadStructuredText(ensureLoaded: true);
+        final buf = StringBuffer();
+        for (var i = 0; i < text.charRects.length && i < text.fullText.length; i++) {
+          final c = text.charRects[i];
+          final cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+          if (cx >= r.left && cx <= r.right && cy <= r.top && cy >= r.bottom) buf.write(text.fullText[i]);
+        }
+        if (buf.isNotEmpty) words.add(buf.toString().trim());
+      }
+      _quotes[a['id'] as String] = words.join(' ').replaceAll(RegExp(r'\s+'), ' ');
+      changed = true;
+    }
+    if (changed && mounted) setState(() {});
   }
 
   // ---------------------------------------------------------------- geometry
@@ -122,9 +150,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
       'type': 'highlight',
       'positions': boxes,
       'color': highlightColours[_colour],
-      if (note != null && note.trim().isNotEmpty) 'text': note.trim(),
       'group_id': ?doc?['group_id'],
     });
+    // Mendeley has no comments on highlights (it turns them into notes and drops the highlight), so
+    // a comment is a separate note anchored where the highlighted text starts.
+    if (note != null && note.trim().isNotEmpty) {
+      final start = boxes.first['top_left'] as Map;
+      final x = (start['x'] as num).toDouble(), y = (start['y'] as num).toDouble();
+      _lib.addAnnotation({
+        'document_id': widget.docId,
+        'type': 'sticky_note',
+        'text': note.trim(),
+        'color': highlightColours[_colour],
+        'positions': [
+          {'top_left': {'x': x, 'y': y}, 'bottom_right': {'x': x + 20, 'y': y - 20}, 'page': boxes.first['page']},
+        ],
+        'group_id': ?doc?['group_id'],
+      });
+    }
   }
 
   Future<void> _addNoteAt(PdfPage page, PdfPoint p) async {
@@ -173,9 +216,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 ),
             ]),
           const SizedBox(height: 12),
-          TextField(
+          if (!isHighlight) TextField(
             controller: ctl,
-            autofocus: !isHighlight,
+            autofocus: true,
             minLines: 2,
             maxLines: 8,
             decoration: InputDecoration(
@@ -193,14 +236,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
             const Spacer(),
             TextButton(onPressed: () => Navigator.pop(c), child: Text(t['common.cancel'])),
             const SizedBox(width: 8),
-            FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: Text(t['common.save'])),
+            if (!isHighlight) FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: Text(t['common.save'])),
           ]),
         ]),
       ),
     );
     if (result == 'delete') {
       _lib.deleteAnnotation(a['id'] as String);
-    } else if (result == 'save' && ctl.text.trim() != (a['text'] ?? '')) {
+    } else if (!isHighlight && result == 'save' && ctl.text.trim() != (a['text'] ?? '')) {
       if (!isHighlight && ctl.text.trim().isEmpty) {
         _lib.deleteAnnotation(a['id'] as String);
       } else {
@@ -391,6 +434,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               pagePaintCallbacks: [_paintHighlights, _searcher.pageTextMatchPaintCallback],
               pageOverlaysBuilder: _noteOverlays,
               textSelectionParams: const PdfTextSelectionParams(enabled: true),
+              onViewerReady: (_, _) => _loadQuotes(),
               customizeContextMenuItems: (params, items) {
                 if (params.contextMenuFor != PdfViewerPart.selectedText) return;
                 items.insertAll(0, [
@@ -446,7 +490,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       ListTile(
                         leading: Icon(a['type'] == 'highlight' ? Icons.border_color : Icons.sticky_note_2_outlined,
                             color: annotationColor(a, theme.brightness)),
-                        title: Text((a['text'] as String?)?.isNotEmpty == true ? a['text'] as String : t['ann.highlightNoText'],
+                        title: Text(
+                            (a['text'] as String?)?.isNotEmpty == true
+                                ? a['text'] as String
+                                : (_quotes[a['id']]?.isNotEmpty == true ? '“${_quotes[a['id']]}”' : t['ann.highlightNoText']),
                             maxLines: 3, overflow: TextOverflow.ellipsis),
                         subtitle: Text(t.f('ann.page', {'n': _firstPage(a)})),
                         onTap: () => _controller.goToPage(pageNumber: _firstPage(a)),

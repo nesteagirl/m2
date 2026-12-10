@@ -35,8 +35,12 @@ class _PaperDetailsState extends State<PaperDetails> {
 
   @override
   void dispose() {
-    _saveNote();
     _db.removeListener(_refresh);
+    // Save after the screen has finished changing (saving tells every screen to refresh).
+    final pending = _noteTimer?.isActive ?? false;
+    _noteTimer?.cancel();
+    final docId = widget.docId, text = _note.text;
+    if (pending) Future(() => _db.document(docId) == null ? null : _lib.setGeneralNote(docId, text));
     super.dispose();
   }
 
@@ -251,6 +255,7 @@ Future<String?> promptText(BuildContext context, String title, {String initial =
     context: context,
     builder: (c) => AlertDialog(
       title: Text(title),
+      scrollable: true, // many suggestions must not overflow when the keyboard is up
       content: SizedBox(
         width: 400,
         child: Column(mainAxisSize: MainAxisSize.min, children: [

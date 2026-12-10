@@ -256,14 +256,12 @@ class Db extends ChangeNotifier {
 
   void setFilePath(String id, String? path) => _db.execute('UPDATE files SET local_path=? WHERE id=?', [path, id]);
 
-  void removeFilesNotIn(Set<String> ids) {
-    for (final f in allFiles()) {
-      if (!ids.contains(f['id']) && !(f['id'] as String).startsWith('local-')) {
-        final path = f['local_path'] as String?;
-        if (path != null && File(path).existsSync()) File(path).deleteSync();
-        _db.execute('DELETE FROM files WHERE id=?', [f['id']]);
-        _db.execute('DELETE FROM pdf_text WHERE document_id=?', [f['document_id']]);
-      }
+  void removeFiles(Set<String> ids) {
+    for (final f in allFiles().where((f) => ids.contains(f['id']))) {
+      final path = f['local_path'] as String?;
+      if (path != null && File(path).existsSync()) File(path).deleteSync();
+      _db.execute('DELETE FROM files WHERE id=?', [f['id']]);
+      _db.execute('DELETE FROM pdf_text WHERE document_id=?', [f['document_id']]);
     }
   }
 
@@ -291,12 +289,7 @@ class Db extends ChangeNotifier {
 
   void deleteAnnotationLocal(String id) => _db.execute('DELETE FROM annotations WHERE id=?', [id]);
 
-  void removeAnnotationsNotIn(Set<String> keep, Set<String> pending) {
-    for (final r in _db.select('SELECT id FROM annotations')) {
-      final id = r['id'] as String;
-      if (!id.startsWith('local-') && !keep.contains(id) && !pending.contains(id)) deleteAnnotationLocal(id);
-    }
-  }
+  List<String> annotationIds() => _db.select('SELECT id FROM annotations').map((r) => r['id'] as String).toList();
 
   Map<String, dynamic>? annotation(String id) {
     final r = _db.select('SELECT json FROM annotations WHERE id=?', [id]).firstOrNull;

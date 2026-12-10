@@ -99,7 +99,11 @@ class Citations {
                 ? [_s(a[i]['last_name']), _s(a[i]['first_name'])].where((s) => s.isNotEmpty).join(', ')
                 : '${_s(a[i]['first_name'])} ${_s(a[i]['last_name'])}'.trim(),
         ];
-        final au = names.length > 10 ? '${names.take(7).join(', ')}, et al' : _join(names, 'and');
+        final au = names.length > 10
+            ? '${names.take(7).join(', ')}, et al'
+            : names.length == 2
+                ? '${names[0]}, and ${names[1]}' // the first name is inverted, so a comma comes before "and"
+                : _join(names, 'and');
         return [
           if (au.isNotEmpty) _end(au),
           isArticle ? '"${_end(title)}"' : _end(title),

@@ -170,8 +170,13 @@ class Sync extends ChangeNotifier {
       case 'ann_create':
         final a = Map<String, dynamic>.from(payload['annotation'] as Map);
         _fillFileHash(a);
-        final created = await _api.post('/annotations', annType, a);
-        _db.replaceAnnotationId(target, created);
+        try {
+          _db.replaceAnnotationId(target, await _api.post('/annotations', annType, a));
+        } on ApiError catch (e) {
+          // Mendeley allows one general note per paper. If one appeared meanwhile, keep both texts in it.
+          if (e.status != 409 || a['type'] != 'note') rethrow;
+          await _mergeGeneralNote(target, a);
+        }
       case 'ann_patch':
         await _patchAnnotation(target, payload);
       case 'ann_delete':
@@ -225,6 +230,20 @@ class Sync extends ChangeNotifier {
     _db.upsertAnnotation(created);
   }
 
+  /// Adds the tablet's text to the paper's existing general note in Mendeley, so neither is lost.
+  Future<void> _mergeGeneralNote(String localId, Map<String, dynamic> a) async {
+    final existing = (await _api.getAll('/annotations', annType, {'document_id': a['document_id'] as String}))
+        .where((x) => x['type'] == 'note')
+        .firstOrNull;
+    if (existing == null) throw ApiError(409, 'general note conflict');
+    final theirs = (existing['text'] as String?) ?? '';
+    final ours = (a['text'] as String?) ?? '';
+    final merged = theirs.trim() == ours.trim() || theirs.contains(ours)
+        ? existing
+        : await _api.patch('/annotations/${existing['id']}', annType, {'text': theirs.isEmpty ? ours : '$theirs\n\n$ours'});
+    _db.replaceAnnotationId(localId, merged);
+  }
+
   Map<String, dynamic> _copyFor(Map<String, dynamic> a, Map<String, dynamic> fields) {
     final copy = <String, dynamic>{
       for (final k in ['document_id', 'type', 'text', 'color', 'positions', 'filehash', 'group_id'])
@@ -270,9 +289,12 @@ class Sync extends ChangeNotifier {
       serverDocIds.add(d['id'] as String);
       if (!pendingTargets.contains(d['id'])) _db.upsertDocument(d, trashed: true);
     }
+    // Mendeley's lists lag a few seconds behind changes, so something missing from a list is only
+    // removed from the tablet once Mendeley confirms, item by item, that it is really gone.
     for (final local in _db.documents(view: 'all') + _db.documents(view: 'trash') + _groupDocs(groups)) {
       final id = local['id'] as String;
-      if (!id.startsWith('local-') && !serverDocIds.contains(id) && !pendingTargets.contains(id)) {
+      if (!id.startsWith('local-') && !serverDocIds.contains(id) && !pendingTargets.contains(id) &&
+          await _isGone('/documents/$id', docType) && await _isGone('/trash/$id', docType)) {
         _db.deleteDocumentLocal(id);
       }
     }
@@ -280,14 +302,37 @@ class Sync extends ChangeNotifier {
     for (final f in files) {
       _db.upsertFile(f);
     }
-    _db.removeFilesNotIn({for (final f in files) f['id'] as String});
+    final serverFileIds = {for (final f in files) f['id'] as String};
+    final goneFiles = <String>{};
+    for (final f in _db.allFiles()) {
+      final id = f['id'] as String;
+      if (id.startsWith('local-') || serverFileIds.contains(id)) continue;
+      final docFiles = await _api.getAll('/files', fileType, {'document_id': f['document_id'] as String});
+      if (!docFiles.any((x) => x['id'] == id)) goneFiles.add(id);
+    }
+    _db.removeFiles(goneFiles);
 
     final serverAnnIds = <String>{};
     for (final a in anns) {
       serverAnnIds.add(a['id'] as String);
       if (!pendingTargets.contains(a['id'])) _db.upsertAnnotation(a);
     }
-    _db.removeAnnotationsNotIn(serverAnnIds, pendingTargets);
+    for (final id in _db.annotationIds()) {
+      if (!id.startsWith('local-') && !serverAnnIds.contains(id) && !pendingTargets.contains(id) &&
+          await _isGone('/annotations/$id', annType)) {
+        _db.deleteAnnotationLocal(id);
+      }
+    }
+  }
+
+  Future<bool> _isGone(String path, String type) async {
+    try {
+      await _api.getJson(path, type);
+      return false;
+    } on ApiError catch (e) {
+      if (e.status == 404 || e.status == 410) return true;
+      rethrow;
+    }
   }
 
   List<Map<String, dynamic>> _groupDocs(List<Map<String, dynamic>> groups) =>
