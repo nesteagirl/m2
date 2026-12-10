@@ -71,7 +71,7 @@ Group libraries: tested 12/11/2026 with integration_test/group_test.dart against
 ## Scopus search
 
 - Search online has a Mendeley / Scopus switch. Each person enters their own Elsevier key (menu → Scopus key),
-  kept in the tablet's secure storage. Brian's key is in ~/.secrets/scopus-key.txt; it works without an
+  kept in the tablet's secure storage. Brian's key is in Dropbox\Development\Keys\scopus-key.txt (also ~/.secrets/scopus-key.txt); it works without an
   institution token, gives the STANDARD view only (no abstracts) and no filter counts (facets refused).
 - Filters (years, document type, subject area, source type, language, open access, final versions, journal,
   author, affiliation, country, keyword, funder) and sort are added to the Scopus query and remembered on the
