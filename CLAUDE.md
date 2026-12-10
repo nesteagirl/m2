@@ -55,7 +55,7 @@ $appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
 & $appstore publish .\build\app\outputs\flutter-apk\app-release.apk -Changelog "What changed"
 ```
 
-Package `com.agalica.m2`; 1.0.0 published 12/11/2026 (admins only until Brian picks who has it).
+Package `com.agalica.m2`; 1.0.0 and 1.0.1 published 12/11/2026 (admins only until Brian picks who has it).
 
 ## Not built yet
 
