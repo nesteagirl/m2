@@ -15,8 +15,11 @@ straight to the Mendeley API. No UnifiedLogin (Brian's decision).
   small), then download PDFs of ticked folders and index their text. Runs at start, when the
   connection comes back, 5 seconds after a change, and on "Sync now".
 - A note changed both in Mendeley and on the tablet is kept as two notes (Brian's rule).
-- Reader: `pdfrx`. Highlights are one box per text line, PDF points, origin bottom-left, which is
-  what Mendeley stores (`top_left.y > bottom_right.y`).
+- Positions: Mendeley stores PDF user-space points (full-page origin, y up); the reader measures
+  from the visible (crop) area. `lib/data/page_geometry.dart` is the only place that converts;
+  never draw or save a position without it. A note is anchored by its `top_left` point and drawn
+  centred on it (same as Zotero's Mendeley importer). Verified 12/11/2026 on normal, cropped,
+  rotated and shifted-origin pages to within 0.5 pt both ways.
 
 ## Mendeley API facts learned the hard way
 
@@ -43,7 +46,16 @@ C:\Win\flutter\bin\flutter.bat build apk --release --dart-define=M2_CLIENT_ID=$i
 Test builds may add `--dart-define=M2_DEV_REFRESH_TOKEN=…` to start signed in on the emulator
 (ignored in release builds). Emulator: `M2_Tablet` (Pixel Tablet, Android 36.1).
 
-Release signing and App Store publishing are not set up yet (no release key chosen).
+Release key: `Dropbox\Development\Keys\m2-release.jks` with `m2-release.key.properties`; copy the
+latter to `android/key.properties` (git ignores it). Release builds refuse to fall back to a debug key.
+Raise `version:` in `pubspec.yaml` (both parts) before each publish, then:
+
+```powershell
+$appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
+& $appstore publish .\build\app\outputs\flutter-apk\app-release.apk -Changelog "What changed"
+```
+
+Package `com.agalica.m2`; 1.0.0 published 12/11/2026 (admins only until Brian picks who has it).
 
 ## Not built yet
 
