@@ -84,10 +84,10 @@ class Library {
 
   /// Adds a PDF from the tablet. Works offline: the details are filled in from its DOI at the next
   /// sync if one is found in the text.
-  Future<String> importPdf(File source, {String? folderId, String? doi, String? title}) async {
+  Future<String> importPdf(File source, {String? folderId, String? groupId, String? doi, String? title}) async {
     final name = p.basename(source.path);
     final id = addDocument({'title': title ?? p.basenameWithoutExtension(name), 'type': 'journal'},
-        folderId: folderId, lookupDoi: doi);
+        folderId: folderId, groupId: groupId, lookupDoi: doi);
     final fileId = Db.localId();
     final target = File(p.join(_db.pdfDir.path, '$fileId.pdf'));
     await source.copy(target.path);

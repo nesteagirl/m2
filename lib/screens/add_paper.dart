@@ -11,7 +11,7 @@ import '../data/sync.dart';
 import '../l10n/strings.dart';
 
 /// "Add paper": from a PDF on the tablet, by DOI, or by searching Mendeley's catalogue.
-Future<void> showAddPaper(BuildContext context, {String? folderId}) {
+Future<void> showAddPaper(BuildContext context, {String? folderId, String? groupId}) {
   final t = Strings.of(context);
   return showModalBottomSheet(
     context: context,
@@ -23,7 +23,7 @@ Future<void> showAddPaper(BuildContext context, {String? folderId}) {
           subtitle: Text(t['add.pdfHint']),
           onTap: () {
             Navigator.pop(c);
-            importPdfs(context, folderId: folderId);
+            importPdfs(context, folderId: folderId, groupId: groupId);
           },
         ),
         ListTile(
@@ -32,7 +32,7 @@ Future<void> showAddPaper(BuildContext context, {String? folderId}) {
           subtitle: Text(t['add.doiHint']),
           onTap: () {
             Navigator.pop(c);
-            showDialog(context: context, builder: (_) => _DoiDialog(folderId: folderId));
+            showDialog(context: context, builder: (_) => _DoiDialog(folderId: folderId, groupId: groupId));
           },
         ),
         ListTile(
@@ -41,7 +41,7 @@ Future<void> showAddPaper(BuildContext context, {String? folderId}) {
           subtitle: Text(t['add.searchHint']),
           onTap: () {
             Navigator.pop(c);
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => CatalogSearchScreen(folderId: folderId)));
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => CatalogSearchScreen(folderId: folderId, groupId: groupId)));
           },
         ),
       ]),
@@ -71,14 +71,14 @@ Future<({String? doi, String? title})> _sniffPdf(String path) async {
   }
 }
 
-Future<void> importPdfs(BuildContext context, {String? folderId}) async {
+Future<void> importPdfs(BuildContext context, {String? folderId, String? groupId}) async {
   final t = Strings.of(context);
   final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
   var n = 0;
   for (final f in picked) {
     if (f.path == null) continue;
     final sniff = await _sniffPdf(f.path!);
-    await Library.instance.importPdf(File(f.path!), folderId: folderId, doi: sniff.doi);
+    await Library.instance.importPdf(File(f.path!), folderId: folderId, groupId: groupId, doi: sniff.doi);
     n++;
   }
   if (n > 0 && context.mounted) {
@@ -88,8 +88,9 @@ Future<void> importPdfs(BuildContext context, {String? folderId}) async {
 }
 
 class _DoiDialog extends StatefulWidget {
-  const _DoiDialog({this.folderId});
+  const _DoiDialog({this.folderId, this.groupId});
   final String? folderId;
+  final String? groupId;
   @override
   State<_DoiDialog> createState() => _DoiDialogState();
 }
@@ -122,9 +123,9 @@ class _DoiDialogState extends State<_DoiDialog> {
   void _add({required bool lookupLater}) {
     final t = Strings.of(context);
     if (lookupLater) {
-      Library.instance.addDocument({'title': _doi, 'identifiers': {'doi': _doi}}, folderId: widget.folderId, lookupDoi: _doi);
+      Library.instance.addDocument({'title': _doi, 'identifiers': {'doi': _doi}}, folderId: widget.folderId, groupId: widget.groupId, lookupDoi: _doi);
     } else {
-      Library.instance.addDocument(_found!, folderId: widget.folderId);
+      Library.instance.addDocument(_found!, folderId: widget.folderId, groupId: widget.groupId);
     }
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t['add.added'])));
@@ -173,8 +174,9 @@ class _DoiDialogState extends State<_DoiDialog> {
 }
 
 class CatalogSearchScreen extends StatefulWidget {
-  const CatalogSearchScreen({super.key, this.folderId});
+  const CatalogSearchScreen({super.key, this.folderId, this.groupId});
   final String? folderId;
+  final String? groupId;
   @override
   State<CatalogSearchScreen> createState() => _CatalogSearchScreenState();
 }
@@ -241,7 +243,7 @@ class _CatalogSearchScreenState extends State<CatalogSearchScreen> {
                                   ? const Icon(Icons.check)
                                   : FilledButton.tonal(
                                       onPressed: () {
-                                        Library.instance.addDocument(r, folderId: widget.folderId);
+                                        Library.instance.addDocument(r, folderId: widget.folderId, groupId: widget.groupId);
                                         setState(() => _added.add(i));
                                         Sync.instance.run();
                                       },

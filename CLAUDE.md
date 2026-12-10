@@ -57,7 +57,10 @@ $appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
 
 Package `com.agalica.m2`; 1.0.0 and 1.0.1 published 12/11/2026 (admins only until Brian picks who has it).
 
+Group libraries: tested 12/11/2026 with integration_test/group_test.dart against a private test group
+("M2 TEST group - safe to delete"); adding a paper while a group is shown puts it in that group.
+
 ## Not built yet
 
-Group libraries are coded but untested (Brian has none). Sharing a PDF into M2 from another app.
+Sharing a PDF into M2 from another app.
 Manual updates only (Brian's choice): friends get a new APK by hand.

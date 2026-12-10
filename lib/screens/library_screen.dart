@@ -102,7 +102,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
           IconButton(
             tooltip: t['add.title'],
             icon: const Icon(Icons.add),
-            onPressed: () => showAddPaper(context, folderId: _view.startsWith('folder:') ? _view.substring(7) : null),
+            onPressed: () => showAddPaper(context,
+                folderId: _view.startsWith('folder:') ? _view.substring(7) : null,
+                groupId: _view.startsWith('group:') ? _view.substring(6) : null),
           ),
           const _SyncButton(),
           PopupMenuButton<String>(
