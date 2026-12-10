@@ -60,7 +60,15 @@ Package `com.agalica.m2`; 1.0.0, 1.0.1 and 1.0.2 published 12/11/2026 (admins on
 Group libraries: tested 12/11/2026 with integration_test/group_test.dart against a private test group
 ("M2 TEST group - safe to delete", deleted afterwards: recreate it with one paper and PDF to rerun); adding a paper while a group is shown puts it in that group.
 
+## Updates and text size
+
+- From 1.0.3, M2 checks the Agalica App Store each time it opens or comes to the front (no sign-in),
+  downloads a newer version, checks its fingerprint and opens Android's installer (Android always asks
+  to confirm; the first time it also asks to allow installs from M2). Offline it does nothing.
+- Text size (menu): 80-160 % on top of the tablet's own setting, kept on the tablet. PDF pages are
+  zoomed in the reader as before. Tested with integration_test/text_size_test.dart.
+
 ## Not built yet
 
 Sharing a PDF into M2 from another app.
-Manual updates only (Brian's choice): friends get a new APK by hand.
+

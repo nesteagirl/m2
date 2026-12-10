@@ -1,0 +1,84 @@
+// Text size: set it from the menu, check text grows, and visit every screen at the largest size
+// without layout errors. Run like app_test.dart. Touches nothing in Mendeley.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:m2/data/db.dart';
+import 'package:m2/main.dart' as app;
+import 'package:m2/services/text_size.dart';
+
+import 'app_test.dart' show pumpFor, waitFor, tap, inDialog, syncNow, step;
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('M2: text size', (t) async {
+    app.main();
+    await pumpFor(t, 3000);
+    await waitFor(t, find.text('All papers'));
+    await syncNow(t);
+    TextSize.instance.set(1.0);
+    await pumpFor(t);
+    final normal = t.getSize(find.text('All papers')).height;
+
+    step('Menu → Text size → largest');
+    await tap(t, find.byType(PopupMenuButton<String>).last);
+    await tap(t, find.text('Text size'));
+    final slider = inDialog(find.byType(Slider));
+    await t.drag(slider, const Offset(600, 0));
+    await pumpFor(t);
+    expect(TextSize.instance.value, TextSize.max);
+    await tap(t, inDialog(find.text('OK')));
+    final big = t.getSize(find.text('All papers')).height;
+    step('  "All papers" line height $normal → $big');
+    expect(big, greaterThan(normal * 1.4));
+    expect(Db.instance.meta('text_scale'), '1.60');
+    debugPrint('M2TEST SHOT library');
+    await pumpFor(t, 6000);
+
+    step('Every screen at the largest size');
+    final title = Db.instance.documents(view: 'all').first['title'] as String;
+    await tap(t, find.text(title).first);
+    expect(t.takeException(), isNull);
+    debugPrint('M2TEST SHOT details');
+    await pumpFor(t, 6000);
+    await tap(t, find.byTooltip('Cite'));
+    expect(t.takeException(), isNull);
+    await tap(t, inDialog(find.text('Close')));
+    await tap(t, find.byTooltip('Edit details'));
+    expect(t.takeException(), isNull);
+    await tap(t, inDialog(find.text('Cancel')));
+    await tap(t, find.byTooltip('Sort'));
+    expect(t.takeException(), isNull);
+    await t.tapAt(const Offset(5, 5));
+    await pumpFor(t);
+    await tap(t, find.byTooltip('Add paper'));
+    expect(t.takeException(), isNull);
+    await t.tapAt(const Offset(5, 5));
+    await pumpFor(t);
+    await tap(t, find.byType(PopupMenuButton<String>).last);
+    await tap(t, find.text('Offline reading & sync'));
+    await waitFor(t, find.text('Whole library'));
+    expect(t.takeException(), isNull);
+    debugPrint('M2TEST SHOT offline');
+    await pumpFor(t, 6000);
+    await t.pageBack();
+    await pumpFor(t);
+
+    step('Cancel keeps the old size; Reset goes back to 100%');
+    await tap(t, find.byType(PopupMenuButton<String>).last);
+    await tap(t, find.text('Text size'));
+    await tap(t, inDialog(find.text('Reset')));
+    expect(TextSize.instance.value, 1.0);
+    await tap(t, inDialog(find.text('Cancel')));
+    expect(TextSize.instance.value, TextSize.max);
+    await tap(t, find.byType(PopupMenuButton<String>).last);
+    await tap(t, find.text('Text size'));
+    await tap(t, inDialog(find.text('Reset')));
+    await tap(t, inDialog(find.text('OK')));
+    expect(TextSize.instance.value, 1.0);
+    expect(Db.instance.meta('text_scale'), isNull);
+
+    step('TEXT SIZE TEST PASSED');
+  }, timeout: const Timeout(Duration(minutes: 6)));
+}

@@ -4,6 +4,7 @@ import '../api/auth.dart';
 import '../data/db.dart';
 import '../data/sync.dart';
 import '../l10n/strings.dart';
+import '../services/text_size.dart';
 import 'add_paper.dart';
 import 'offline_screen.dart';
 import 'paper_details.dart';
@@ -43,6 +44,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   bool get _wide => MediaQuery.sizeOf(context).width >= 1000;
+  // Side panes grow a little with the chosen text size so names stay readable.
+  double get _grow => (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.4);
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +114,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
             onSelected: (v) async {
               if (v == 'offline') {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfflineScreen()));
+              } else if (v == 'textSize') {
+                showTextSizeDialog(context);
               } else if (v == 'signout') {
                 final yes = await confirm(context, t['signout.confirm']);
                 if (yes) {
@@ -122,13 +127,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
             },
             itemBuilder: (_) => [
               PopupMenuItem(value: 'offline', child: Text(t['menu.offline'])),
+              PopupMenuItem(value: 'textSize', child: Text(t['menu.textSize'])),
               PopupMenuItem(value: 'signout', child: Text(t['menu.signout'])),
             ],
           ),
         ],
       ),
       body: Row(children: [
-        SizedBox(width: 260, child: _Sidebar(view: _view, onView: (v) => setState(() {
+        SizedBox(width: 260 * _grow, child: _Sidebar(view: _view, onView: (v) => setState(() {
               _view = v;
               _selected = null;
             }))),
@@ -137,7 +143,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         if (_wide) ...[
           const VerticalDivider(width: 1),
           SizedBox(
-            width: 420,
+            width: 420 * _grow,
             child: _selected == null
                 ? Center(child: Text(t['details.none'], style: TextStyle(color: Theme.of(context).colorScheme.outline)))
                 : PaperDetails(key: ValueKey(_selected), docId: _selected!),

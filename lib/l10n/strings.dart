@@ -73,6 +73,12 @@ const _en = <String, String>{
 
   'menu.offline': 'Offline reading & sync',
   'menu.signout': 'Sign out',
+  'menu.textSize': 'Text size',
+  'textSize.title': 'Text size',
+  'textSize.sample': 'Lists, paper details, notes and menus use this size. Zoom PDF pages in the reader with two fingers.',
+  'textSize.reset': 'Reset',
+  'update.downloading': 'Downloading M2 {v}…',
+  'update.failed': 'Could not download the M2 update. It will try again next time you open M2.',
 
   'library.search': 'Search papers, notes and full text',
   'library.sort': 'Sort',
@@ -259,6 +265,12 @@ const _zhHans = <String, String>{
 
   'menu.offline': '离线阅读与同步',
   'menu.signout': '退出登录',
+  'menu.textSize': '文字大小',
+  'textSize.title': '文字大小',
+  'textSize.sample': '列表、文献详情、笔记和菜单使用此大小。在阅读器中用两指缩放 PDF 页面。',
+  'textSize.reset': '重置',
+  'update.downloading': '正在下载 M2 {v}…',
+  'update.failed': '无法下载 M2 更新。下次打开 M2 时会再试。',
 
   'library.search': '搜索文献、笔记和全文',
   'library.sort': '排序',
@@ -445,6 +457,12 @@ const _zhHant = <String, String>{
 
   'menu.offline': '離線閱讀與同步',
   'menu.signout': '登出',
+  'menu.textSize': '文字大小',
+  'textSize.title': '文字大小',
+  'textSize.sample': '清單、文獻詳情、筆記和選單使用此大小。在閱讀器中用兩指縮放 PDF 頁面。',
+  'textSize.reset': '重設',
+  'update.downloading': '正在下載 M2 {v}…',
+  'update.failed': '無法下載 M2 更新。下次開啟 M2 時會再試。',
 
   'library.search': '搜尋文獻、筆記和全文',
   'library.sort': '排序',
