@@ -70,9 +70,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   // ---------------------------------------------------------------- geometry
-  /// Size of a note's box on the page, in PDF points. The note is centred on the spot tapped.
-  static const _noteSize = 20.0;
-
   PdfPage? _page(int pageNumber) {
     final pages = _controller.isReady ? _controller.document.pages : const <PdfPage>[];
     return pageNumber >= 1 && pageNumber <= pages.length ? pages[pageNumber - 1] : null;
@@ -139,10 +136,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       'type': 'sticky_note',
       'text': text.trim(),
       'color': highlightColours[2],
-      'positions': [
-        PageGeometry.toMendeley(
-            PdfRect(p.x - _noteSize / 2, p.y + _noteSize / 2, p.x + _noteSize / 2, p.y - _noteSize / 2), page),
-      ],
+      'positions': [PageGeometry.noteAt(p, page)],
       'group_id': ?doc?['group_id'],
     });
   }
@@ -221,6 +215,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     for (final a in _anns.reversed) {
       for (final pos in (a['positions'] as List).cast<Map>()) {
         if (pos['page'] != page.pageNumber) continue;
+        if (a['type'] == 'sticky_note') {
+          final c = PageGeometry.noteAnchor(pos, page);
+          if ((p.x - c.x).abs() <= 12 && (p.y - c.y).abs() <= 12) return a;
+          continue;
+        }
         final r = PageGeometry.fromMendeley(pos, page);
         if (p.x >= r.left - 2 && p.x <= r.right + 2 && p.y <= r.top + 2 && p.y >= r.bottom - 2) return a;
       }
@@ -258,8 +257,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
       if (a['type'] != 'sticky_note') continue;
       for (final pos in (a['positions'] as List).cast<Map>()) {
         if (pos['page'] != page.pageNumber) continue;
-        // Centre the icon on the note's box: correct on rotated pages too.
-        final c = PageGeometry.fromMendeley(pos, page).toRect(page: page, scaledPageSize: pageRect.size).center;
+        // The icon is centred on the note's anchor point: correct on rotated pages too.
+        final c = PageGeometry.noteAnchor(pos, page).toOffset(page: page, scaledPageSize: pageRect.size);
         out.add(Positioned(
           left: c.dx - 16,
           top: c.dy - 16,

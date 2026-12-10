@@ -32,6 +32,18 @@ class PageGeometry {
     return PdfRect(x1 < x2 ? x1 : x2, y1 > y2 ? y1 : y2, x1 < x2 ? x2 : x1, y1 > y2 ? y2 : y1);
   }
 
+  /// A note's spot on the page. Mendeley anchors a note by its `top_left` point (Zotero's importer
+  /// does the same); the note's icon is drawn centred on it.
+  static PdfPoint noteAnchor(Map pos, PdfPage page) {
+    final o = origin(page);
+    final tl = pos['top_left'] as Map;
+    return PdfPoint((tl['x'] as num).toDouble() - o.x, (tl['y'] as num).toDouble() - o.y);
+  }
+
+  /// A note placed at [p] (the reader's coordinates) → a Mendeley position anchored there.
+  static Map<String, dynamic> noteAt(PdfPoint p, PdfPage page, {double size = 20}) =>
+      toMendeley(PdfRect(p.x, p.y, p.x + size, p.y - size), page);
+
   /// A rectangle from the reader → a Mendeley position.
   static Map<String, dynamic> toMendeley(PdfRect r, PdfPage page) {
     final o = origin(page);
