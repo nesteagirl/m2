@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,6 +27,17 @@ class ApiError implements Exception {
 class Mendeley {
   Mendeley._();
   static final instance = Mendeley._();
+
+  /// Tests only: Mendeley carries out the next create, but its answer never reaches the tablet
+  /// (as when the connection drops mid-request).
+  /// 'post' for the next create, 'upload' for the next PDF upload.
+  static String? testLoseNextReply;
+
+  void _maybeLoseReply(String kind) {
+    if (testLoseNextReply != kind) return;
+    testLoseNextReply = null;
+    throw const SocketException('test: reply lost');
+  }
   final _client = http.Client();
 
   Future<Map<String, String>> _headers([String? accept, String? contentType]) async => {
@@ -73,28 +85,41 @@ class Mendeley {
     return null;
   }
 
+  /// Sends a change. If no answer comes in time the connection is cut, so the change cannot reach
+  /// Mendeley later, after a newer one sent on a retry.
+  Future<http.Response> _write(String method, Uri uri, Map<String, String> headers, [Object? body]) async {
+    final req = http.AbortableRequest(method, uri, abortTrigger: Future<void>.delayed(_timeout))..headers.addAll(headers);
+    if (body is String) req.body = body;
+    if (body is List<int>) req.bodyBytes = body;
+    try {
+      return await http.Response.fromStream(await _client.send(req));
+    } on http.RequestAbortedException {
+      throw TimeoutException('no answer from Mendeley');
+    }
+  }
+
   Future<Map<String, dynamic>> post(String path, String type, Map<String, dynamic> body) async {
-    final r = await _check(_client.post(_uri(path), headers: await _headers(type, type), body: jsonEncode(body)));
+    final r = await _check(_write('POST', _uri(path), await _headers(type, type), jsonEncode(body)));
+    _maybeLoseReply('post');
     return r.body.isEmpty ? {} : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> patch(String path, String type, Map<String, dynamic> body) async {
-    final r = await _check(_client.patch(_uri(path), headers: await _headers(type, type), body: jsonEncode(body)));
+    final r = await _check(_write('PATCH', _uri(path), await _headers(type, type), jsonEncode(body)));
     return r.body.isEmpty ? {} : jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
   }
 
   Future<void> delete(String path) async {
-    final r = await _client.delete(_uri(path), headers: await _headers()).timeout(_timeout);
+    final r = await _write('DELETE', _uri(path), await _headers());
     if (r.statusCode >= 300 && r.statusCode != 404) throw ApiError(r.statusCode, r.body);
   }
 
   Future<void> postEmpty(String path) async {
-    await _check(_client.post(_uri(path), headers: await _headers()));
+    await _check(_write('POST', _uri(path), await _headers()));
   }
 
   Future<void> addToFolder(String folderId, String docId, {String? groupId}) async {
-    await _check(_client.post(_uri('/folders/$folderId/documents'),
-        headers: await _headers(null, docType), body: jsonEncode({'id': docId})));
+    await _check(_write('POST', _uri('/folders/$folderId/documents'), await _headers(null, docType), jsonEncode({'id': docId})));
   }
 
   /// Downloads a PDF. Mendeley answers with a redirect to a storage link; the sign-in header must
@@ -127,6 +152,7 @@ class Mendeley {
           'Link': '<${Config.apiBase}/documents/$docId>; rel="document"',
         },
         body: await file.readAsBytes()));
+    _maybeLoseReply('upload');
     return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
   }
 

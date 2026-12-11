@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 
 import '../api/auth.dart';
 import '../data/db.dart';
+import '../data/library.dart';
 import '../data/sync.dart';
 import '../l10n/strings.dart';
 import '../services/text_size.dart';
@@ -76,9 +78,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final docs = _db.documents(view: _view, search: _search, sort: _sort);
     if (_selected != null && _db.document(_selected!) == null) _selected = null;
 
+    final viewFolder = _view.startsWith('folder:') ? _view.substring(7) : null;
     final list = _PaperList(
       docs: docs,
       selected: _selected,
+      inTrash: _view == 'trash',
+      onToggleRead: (id) => Library.instance.setRead(id, _db.document(id)?['read'] != true),
+      // Archive is a folder in the personal library: not offered for group papers.
+      onArchive: _view.startsWith('group:') || _view == 'trash'
+          ? null
+          : (id) {
+              Library.instance.archive(id, folderName: t['paper.archive'], fromFolder: viewFolder);
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t['archive.done'])));
+            },
+      onDelete: (id) async {
+        if (await confirm(context, t['paper.deleteConfirm'], ok: t['paper.deleteForever'])) {
+          Library.instance.deleteForever(id);
+        }
+      },
       onTap: (id) {
         if (_wide) {
           setState(() => _selected = id);
@@ -101,11 +118,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _db.setMeta('sidebar_hidden', show ? null : '1');
     }
 
-    final panelButton = IconButton(
-      icon: const SidePanelIcon(),
+    final panelHandle = _PanelHandle(
+      open: _sidebar,
       tooltip: _sidebar ? t['sidebar.hide'] : t['sidebar.show'],
-      onPressed: () => showSidebar(!_sidebar),
+      onTap: () => showSidebar(!_sidebar),
     );
+    // Upright tablet: the side panel takes about 40 % of the width, the papers the rest.
+    final size = MediaQuery.sizeOf(context);
+    final sideWidth = size.height > size.width ? size.width * 0.4 : 260 * _grow;
 
     return Scaffold(
       appBar: AppBar(
@@ -126,6 +146,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     'scopus': Icons.travel_explore,
                   };
                   return TextField(
+                    key: const Key('search-box'),
                     controller: _searchCtl,
                     textInputAction: TextInputAction.search,
                     style: Theme.of(context).textTheme.bodyLarge,
@@ -244,7 +265,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 if ((d.primaryVelocity ?? 0) < -200) showSidebar(false);
               },
               child: SizedBox(
-                width: 260 * _grow,
+                width: sideWidth,
                 child: _Sidebar(
                   view: _view,
                   onView: (v) {
@@ -258,8 +279,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
             ),
-            const VerticalDivider(width: 1),
           ],
+          panelHandle,
           if (_source != 'library')
             Expanded(
               child: OnlineSearchPane(
@@ -267,21 +288,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 scopus: _source == 'scopus',
                 folderId: _view.startsWith('folder:') ? _view.substring(7) : null,
                 groupId: _view.startsWith('group:') ? _view.substring(6) : null,
-                leading: panelButton,
               ),
             )
           else
-            Expanded(
-              child: Column(
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(padding: const EdgeInsets.only(left: 4), child: panelButton),
-                  ),
-                  Expanded(child: list),
-                ],
-              ),
-            ),
+            Expanded(child: list),
           if (_wide && _source == 'library') ...[
             const VerticalDivider(width: 1),
             SizedBox(
@@ -299,37 +309,53 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 }
 
-/// The side panel symbol: a rounded window with a bar down its left side (as in the Claude desktop app).
-class SidePanelIcon extends StatelessWidget {
-  const SidePanelIcon({super.key});
+/// The line between the side panel and the papers, with a slim tab halfway down that hides or
+/// shows the panel.
+class _PanelHandle extends StatelessWidget {
+  const _PanelHandle({required this.open, required this.tooltip, required this.onTap});
+  final bool open;
+  final String tooltip;
+  final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) {
-    final icon = IconTheme.of(context);
-    final size = icon.size ?? 24;
-    return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(painter: _SidePanelPainter(icon.color ?? Theme.of(context).colorScheme.onSurface)),
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 14,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: Center(child: Container(width: 1, color: Theme.of(context).dividerColor)),
+          ),
+          Tooltip(
+            message: tooltip,
+            child: Material(
+              color: scheme.surfaceContainerHighest,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(7),
+                side: BorderSide(color: scheme.outlineVariant),
+              ),
+              child: InkWell(
+                key: const Key('panel-handle'),
+                borderRadius: BorderRadius.circular(7),
+                onTap: onTap,
+                child: SizedBox(
+                  width: 14,
+                  height: 64,
+                  child: Icon(
+                    open ? Icons.chevron_left : Icons.chevron_right,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
-}
-
-class _SidePanelPainter extends CustomPainter {
-  _SidePanelPainter(this.color);
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24;
-    final pen = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8 * s
-      ..strokeCap = StrokeCap.round;
-    canvas.drawRRect(RRect.fromLTRBR(3 * s, 4 * s, 21 * s, 20 * s, Radius.circular(3 * s)), pen);
-    canvas.drawLine(Offset(9 * s, 4 * s), Offset(9 * s, 20 * s), pen);
-  }
-
-  @override
-  bool shouldRepaint(_SidePanelPainter old) => old.color != color;
 }
 
 Future<bool> confirm(BuildContext context, String message, {String? ok}) async {
@@ -405,6 +431,8 @@ class _Sidebar extends StatelessWidget {
       dense: true,
       selected: view == v,
       contentPadding: EdgeInsets.only(left: 16 + indent, right: 16),
+      horizontalTitleGap: 10,
+      minLeadingWidth: 20,
       leading: Icon(icon, size: 20),
       title: Text(label, overflow: TextOverflow.ellipsis),
       trailing: count == null ? null : Text('$count', style: Theme.of(context).textTheme.labelSmall),
@@ -417,6 +445,7 @@ class _Sidebar extends StatelessWidget {
           'folder:${f['id']}',
           f['offline'] == 1 ? Icons.folder_special : Icons.folder_outlined,
           f['name'] as String,
+          count: db.count('folder:${f['id']}'),
           indent: indent,
         ),
         ...tree(f['id'] as String, indent + 16),
@@ -459,10 +488,22 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _PaperList extends StatelessWidget {
-  const _PaperList({required this.docs, required this.selected, required this.onTap});
+  const _PaperList({
+    required this.docs,
+    required this.selected,
+    required this.onTap,
+    required this.inTrash,
+    required this.onToggleRead,
+    required this.onArchive,
+    required this.onDelete,
+  });
   final List<Map<String, dynamic>> docs;
   final String? selected;
   final ValueChanged<String> onTap;
+  final bool inTrash;
+  final ValueChanged<String> onToggleRead;
+  final ValueChanged<String>? onArchive;
+  final ValueChanged<String> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -477,39 +518,90 @@ class _PaperList extends StatelessWidget {
         ),
       );
     }
-    return ListView.separated(
-      itemCount: docs.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, i) {
-        final d = docs[i];
-        final id = d['id'] as String;
-        final unread = d['read'] != true;
-        final meta = [d['source'], d['year']].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
-        return ListTile(
-          selected: id == selected,
-          onTap: () => onTap(id),
-          leading: Icon(
-            !(d['_has_file'] as bool)
-                ? Icons.description_outlined
-                : (d['_offline'] as bool)
-                ? Icons.offline_pin
-                : Icons.picture_as_pdf_outlined,
-            color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
-          ),
-          title: Text(
-            (d['title'] as String?)?.trim().isNotEmpty == true ? d['title'] as String : t['paper.untitled'],
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: unread ? FontWeight.w600 : FontWeight.normal),
-          ),
-          subtitle: Text(
-            [Db.authorsText(d), meta].where((s) => s.isNotEmpty).join('\n'),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: d['starred'] == true ? Icon(Icons.star, color: Colors.amber.shade700, size: 20) : null,
-        );
-      },
+    return SlidableAutoCloseBehavior(
+      child: ListView.separated(
+        itemCount: docs.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, i) {
+          final d = docs[i];
+          final id = d['id'] as String;
+          final unread = d['read'] != true;
+          final meta = [d['source'], d['year']].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
+          // Swipe right: read / unread. Swipe left: Archive or Delete for good.
+          return Slidable(
+            key: ValueKey('paper-$id'),
+            groupTag: 'papers',
+            startActionPane: inTrash
+                ? null
+                : ActionPane(
+                    motion: const DrawerMotion(),
+                    extentRatio: 0.3,
+                    dismissible: DismissiblePane(
+                      closeOnCancel: true,
+                      confirmDismiss: () async {
+                        onToggleRead(id);
+                        return false;
+                      },
+                      onDismissed: () {},
+                    ),
+                    children: [
+                      SlidableAction(
+                        onPressed: (_) => onToggleRead(id),
+                        backgroundColor: theme.colorScheme.primary,
+                        foregroundColor: theme.colorScheme.onPrimary,
+                        icon: unread ? Icons.mark_email_read_outlined : Icons.mark_email_unread_outlined,
+                        label: unread ? t['paper.markRead'] : t['paper.markUnread'],
+                      ),
+                    ],
+                  ),
+            endActionPane: ActionPane(
+              motion: const DrawerMotion(),
+              extentRatio: onArchive == null ? 0.3 : 0.55,
+              children: [
+                if (onArchive != null)
+                  SlidableAction(
+                    onPressed: (_) => onArchive!(id),
+                    backgroundColor: theme.colorScheme.secondaryContainer,
+                    foregroundColor: theme.colorScheme.onSecondaryContainer,
+                    icon: Icons.archive_outlined,
+                    label: t['paper.archive'],
+                  ),
+                SlidableAction(
+                  onPressed: (_) => onDelete(id),
+                  backgroundColor: theme.colorScheme.error,
+                  foregroundColor: theme.colorScheme.onError,
+                  icon: Icons.delete_forever_outlined,
+                  label: t['common.delete'],
+                ),
+              ],
+            ),
+            child: ListTile(
+              selected: id == selected,
+              onTap: () => onTap(id),
+              leading: Icon(
+                !(d['_has_file'] as bool)
+                    ? Icons.description_outlined
+                    : (d['_offline'] as bool)
+                    ? Icons.offline_pin
+                    : Icons.picture_as_pdf_outlined,
+                color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
+              ),
+              title: Text(
+                (d['title'] as String?)?.trim().isNotEmpty == true ? d['title'] as String : t['paper.untitled'],
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: unread ? FontWeight.w600 : FontWeight.normal),
+              ),
+              subtitle: Text(
+                [Db.authorsText(d), meta].where((s) => s.isNotEmpty).join('\n'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: d['starred'] == true ? Icon(Icons.star, color: Colors.amber.shade700, size: 20) : null,
+            ),
+          );
+        },
+      ),
     );
   }
 }

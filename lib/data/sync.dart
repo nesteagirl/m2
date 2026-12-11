@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -52,7 +53,21 @@ class Sync extends ChangeNotifier {
     _lastPending = pending;
   }
 
-  Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
+  Future<void> run() => _running ??= _run().whenComplete(() {
+        _running = null;
+        _scheduleRetry();
+      });
+
+  Timer? _retry;
+
+  /// Changes still waiting after a failed try (connection dropping in and out, or a connection that
+  /// came back before it really worked): try again shortly instead of waiting for the next change.
+  void _scheduleRetry() {
+    _retry?.cancel();
+    if ((state == SyncState.offline || state == SyncState.error) && _db.pendingCount > 0) {
+      _retry = Timer(const Duration(seconds: 20), run);
+    }
+  }
 
   void _set(SyncState s, [String? msg]) {
     state = s;
@@ -95,10 +110,27 @@ class Sync extends ChangeNotifier {
       final fresh = _db.outbox().where((x) => x['seq'] == o['seq']).firstOrNull;
       if (fresh == null) continue;
       if ((fresh['attempts'] as int) >= 5) continue; // stuck: shown on the Sync screen, never silently dropped
+      final seq = fresh['seq'] as int;
+      final creates = _creates.contains(fresh['kind']);
       try {
+        // A create whose answer never arrived (connection dropped mid-request) may already exist in
+        // Mendeley: use that one instead of creating a duplicate.
+        if (creates && _db.meta('sent:$seq') != null && await _adoptEarlier(fresh)) {
+          _done(seq);
+          continue;
+        }
+        // Keep the time of the first try: the item may date from then.
+        if (creates && _db.meta('sent:$seq') == null) _db.setMeta('sent:$seq', DateTime.now().toUtc().toIso8601String());
         await _send(fresh);
-        _db.outboxDone(fresh['seq'] as int);
+        _done(seq);
       } on ApiError catch (e) {
+        // Refused because the earlier, interrupted try did get through (Mendeley won't take the same
+        // PDF twice): use that one.
+        if (creates && e.status == 400 && _db.meta('sent:$seq') != null && await _adoptEarlier(fresh)) {
+          _done(seq);
+          continue;
+        }
+        if (creates && e.status < 500) _db.setMeta('sent:$seq', null); // refused: nothing was created
         if (e.status == 404 && _gone(fresh['kind'] as String)) {
           _db.outboxDone(fresh['seq'] as int);
         } else if (e.status == 401) {
@@ -110,6 +142,85 @@ class Sync extends ChangeNotifier {
         }
       }
     }
+  }
+
+  static const _creates = {'doc_create', 'folder_create', 'ann_create', 'file_upload'};
+
+  void _done(int seq) {
+    _db.outboxDone(seq);
+    _db.setMeta('sent:$seq', null);
+  }
+
+  /// Looks in Mendeley for the item an interrupted create may have made, and adopts it.
+  Future<bool> _adoptEarlier(Map<String, dynamic> o) async {
+    final target = o['target'] as String;
+    final payload = Map<String, dynamic>.from(o['payload'] as Map);
+    final sentAt = DateTime.parse(_db.meta('sent:${o['seq']}')!).subtract(const Duration(minutes: 10));
+    switch (o['kind']) {
+      case 'doc_create':
+        final local = _db.document(target);
+        final doi = (payload['lookup_doi'] as String?)?.toLowerCase();
+        final found = await _api.getAll('/documents', docType, {
+          'view': 'all',
+          'modified_since': sentAt.toIso8601String(),
+          'group_id': ?payload['group_id'] as String?,
+        });
+        final match = found.where((d) => _db.document(d['id'] as String) == null).where((d) {
+          final theirDoi = ((d['identifiers'] as Map?)?['doi'] as String?)?.toLowerCase();
+          return doi != null ? theirDoi == doi : d['title'] == local?['title'];
+        }).firstOrNull;
+        if (match == null) return false;
+        _db.replaceDocumentId(target, match);
+      case 'folder_create':
+        final found = await _api.getAll('/folders', folderType, {'group_id': ?payload['group_id'] as String?});
+        final known = _db.allFolders().map((f) => f['id']).toSet();
+        final match = found
+            .where((f) => !known.contains(f['id']) && f['name'] == payload['name'] && f['parent_id'] == payload['parent_id'])
+            .firstOrNull;
+        if (match == null) return false;
+        _db.replaceFolderId(target, match['id'] as String);
+      case 'ann_create':
+        final a = Map<String, dynamic>.from(payload['annotation'] as Map);
+        final docId = a['document_id'] as String;
+        if (docId.startsWith('local-')) return false;
+        final known = _db.annotationIds().toSet();
+        final found = await _api.getAll('/annotations', annType, {'document_id': docId});
+        final match = found.where((x) => !known.contains(x['id']) && _sameAnnotation(x, a)).firstOrNull;
+        if (match == null) return false;
+        _db.replaceAnnotationId(target, match);
+      case 'file_upload':
+        final docId = payload['document_id'] as String;
+        if (docId.startsWith('local-')) return false;
+        final found = await _api.getAll('/files', fileType, {'document_id': docId});
+        // Mendeley's own fingerprint can't be worked out on the tablet: match the size, uploaded
+        // since the interrupted try.
+        final size = _db.allFiles().where((f) => f['id'] == target).firstOrNull?['size'];
+        final match = found.where((f) {
+          final created = DateTime.tryParse('${f['created']}');
+          return f['size'] == size && created != null && created.isAfter(sentAt);
+        }).firstOrNull;
+        if (match == null) return false;
+        _db.adoptFile(target, match);
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  static bool _sameAnnotation(Map<String, dynamic> x, Map<String, dynamic> a) {
+    if (x['type'] != a['type'] || (x['text'] ?? '') != (a['text'] ?? '')) return false;
+    final xp = (x['positions'] as List?) ?? const [], ap = (a['positions'] as List?) ?? const [];
+    if (xp.length != ap.length) return false;
+    for (var i = 0; i < xp.length; i++) {
+      final p = xp[i] as Map, q = ap[i] as Map;
+      if (p['page'] != q['page']) return false;
+      for (final corner in ['top_left', 'bottom_right']) {
+        final u = p[corner] as Map?, v = q[corner] as Map?;
+        if (u == null || v == null) continue;
+        if (((u['x'] as num) - (v['x'] as num)).abs() > 0.5 || ((u['y'] as num) - (v['y'] as num)).abs() > 0.5) return false;
+      }
+    }
+    return true;
   }
 
   /// Changes that no longer matter once the item is gone on Mendeley's side.
@@ -213,14 +324,39 @@ class Sync extends ChangeNotifier {
       _db.replaceAnnotationId(id, await _api.post('/annotations', annType, copy));
       return;
     }
-    final changedElsewhere = payload['base'] != null && server['last_modified'] != payload['base'];
+    // Changed in Mendeley since the tablet's edit began? Judge by the text the edit started from
+    // (Mendeley's time stamps can differ in format between answers); older queued edits use the time.
+    final bool changedElsewhere;
+    // Texts this tablet already tried to send: a try whose answer was lost may have got through.
+    final tried = ((jsonDecode(_db.meta('tried:$id') ?? '[]') as List)).cast<String>();
+    if (payload.containsKey('base_text')) {
+      final theirs = (server['text'] as String?) ?? '';
+      changedElsewhere = theirs != (payload['base_text'] ?? '') && !tried.contains(theirs);
+    } else {
+      final a = DateTime.tryParse('${payload['base']}'), b = DateTime.tryParse('${server['last_modified']}');
+      changedElsewhere = a != null && b != null && b.difference(a).inSeconds.abs() >= 1;
+    }
     if (!changedElsewhere) {
+      // Kept after success too: a slow earlier try can still arrive after a later one.
+      if (fields['text'] is String) {
+        final keep = {...tried, fields['text'] as String}.toList();
+        _db.setMeta('tried:$id', jsonEncode(keep.sublist(keep.length > 20 ? keep.length - 20 : 0)));
+      }
       _db.upsertAnnotation(await _api.patch('/annotations/$id', annType, fields));
       return;
     }
     if (!fields.containsKey('text') || (fields['text'] ?? '') == (server['text'] ?? '')) {
       // Only colour changed, or both sides wrote the same thing: nothing to lose.
       _db.upsertAnnotation(await _api.patch('/annotations/$id', annType, fields));
+      return;
+    }
+    if (server['type'] == 'note') {
+      // A paper has only one general note: keep both texts in it.
+      final theirs = (server['text'] as String?) ?? '';
+      final ours = (fields['text'] as String?) ?? '';
+      _db.upsertAnnotation(theirs.contains(ours)
+          ? server
+          : await _api.patch('/annotations/$id', annType, {...fields, 'text': theirs.isEmpty ? ours : '$theirs\n\n$ours'}));
       return;
     }
     final copy = _copyFor(local ?? server, fields);

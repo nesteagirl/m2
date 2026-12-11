@@ -55,7 +55,7 @@ $appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
 & $appstore publish .\build\app\outputs\flutter-apk\app-release.apk -Changelog "What changed"
 ```
 
-Package `com.agalica.m2`; 1.0.0 to 1.0.7 published 12/11/2026 (admins only until Brian picks who has it).
+Package `com.agalica.m2`; 1.0.0 to 1.0.8 published 12/11/2026 (admins only until Brian picks who has it).
 
 Group libraries: tested 12/11/2026 with integration_test/group_test.dart against a private test group
 ("M2 TEST group - safe to delete", deleted afterwards: recreate it with one paper and PDF to rerun); adding a paper while a group is shown puts it in that group.
@@ -84,4 +84,25 @@ Group libraries: tested 12/11/2026 with integration_test/group_test.dart against
 Sharing a PDF into M2 from another app.
 
 
-Side panel: hidden by its button (panel icon, top left of the paper list or search results) or a left swipe on the panel; remembered on the tablet.
+Side panel: hidden or shown by the slim tab halfway down the line between the panel and the papers, or a
+left swipe on the panel; remembered on the tablet. Upright tablet: the panel takes 40 % of the width. Folders
+show how many papers they hold (not counting subfolders).
+
+Paper list swipes: right = read/unread (a long swipe does it at once); left = Archive (files it in the
+Archive folder and takes it out of the folder being viewed; the first time it uses a top-level folder named
+Archive/归档/歸檔 if there is one, otherwise makes one, then remembers it by id) or Delete (for good, after
+asking). Archive is not offered in group or Trash views. Tested with integration_test/swipe_test.dart.
+
+## Offline and patchy connections
+
+- Changes made offline wait on the tablet and are sent by themselves when the connection is back; while any
+  are waiting after a failed try, sync retries every 20 seconds.
+- A create (paper, folder, note or highlight, PDF) whose answer was lost is looked up in Mendeley before
+  being sent again, so nothing is made twice. Note edits remember the texts already sent, so a late or lost
+  answer is not mistaken for an edit made elsewhere. Writes that get no answer in 45 s are cut off so they
+  cannot land later.
+- integration_test/offline_test.dart covers airplane mode, Wi-Fi and data off, a connection switching on
+  and off every 3 s, and lost answers. It needs the computer to switch the emulator's network when the test
+  prints "M2TEST NET n mode" (airplane / none / on / flap) and to turn it on "M2TEST ROT n 0|1" (swipe
+  test): adb shell cmd connectivity airplane-mode enable|disable, svc wifi / svc data enable|disable,
+  settings put system user_rotation 0|1.

@@ -200,6 +200,7 @@ class Db extends ChangeNotifier {
   void setFolderOffline(String id, bool on) => _db.execute('UPDATE folders SET offline=? WHERE id=?', [on ? 1 : 0, id]);
 
   void replaceFolderId(String oldId, String newId) {
+    if (meta('archive_folder') == oldId) setMeta('archive_folder', newId);
     _db.execute('UPDATE folders SET id=? WHERE id=?', [newId, oldId]);
     _db.execute('UPDATE folders SET parent_id=? WHERE parent_id=?', [newId, oldId]);
     _db.execute('UPDATE doc_folders SET folder_id=? WHERE folder_id=?', [newId, oldId]);
@@ -263,6 +264,15 @@ class Db extends ChangeNotifier {
       _db.execute('DELETE FROM files WHERE id=?', [f['id']]);
       _db.execute('DELETE FROM pdf_text WHERE document_id=?', [f['document_id']]);
     }
+  }
+
+  /// The tablet's not-yet-sent PDF turned out to be in Mendeley already (perhaps already fetched by
+  /// a sync): keep Mendeley's record, pointing at the tablet's copy of the file.
+  void adoptFile(String localId, Map<String, dynamic> server) {
+    final path = _db.select('SELECT local_path FROM files WHERE id=?', [localId]).firstOrNull?['local_path'];
+    _db.execute('DELETE FROM files WHERE id=?', [localId]);
+    upsertFile(server);
+    _db.execute('UPDATE files SET local_path=? WHERE id=?', [path, server['id']]);
   }
 
   void replaceFileId(String oldId, Map<String, dynamic> server) {

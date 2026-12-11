@@ -53,6 +53,25 @@ class Library {
     _db.changed();
   }
 
+  static const archiveNames = {'archive', '归档', '歸檔'};
+
+  /// Files a paper in the Archive folder (made the first time, then remembered by its id) and takes
+  /// it out of the folder it was in when archived.
+  void archive(String docId, {required String folderName, String? fromFolder}) {
+    var archive = _db.meta('archive_folder');
+    if (archive == null || !_db.allFolders().any((f) => f['id'] == archive)) {
+      // First use: an Archive folder already in the person's Mendeley is used (Brian's request);
+      // otherwise one is made. Either way it is remembered by its id from then on.
+      archive = _db.folders()
+              .where((f) => f['parent_id'] == null && archiveNames.contains((f['name'] as String).trim().toLowerCase()))
+              .firstOrNull?['id'] as String? ??
+          createFolder(folderName);
+      _db.setMeta('archive_folder', archive);
+    }
+    addToFolder(docId, archive);
+    if (fromFolder != null && fromFolder != archive) removeFromFolder(docId, fromFolder);
+  }
+
   void deleteForever(String id) {
     _db.deleteDocumentLocal(id);
     _db.queue('doc_delete', id, {});
@@ -154,13 +173,14 @@ class Library {
       // Remember the version this edit was based on, to spot a change made in Mendeley meanwhile.
       final pending = _db.outbox().where((o) => o['kind'] == 'ann_patch' && o['target'] == id).toList();
       final base = pending.isNotEmpty ? (pending.first['payload'] as Map)['base'] : a['last_modified'];
+      final baseText = pending.isNotEmpty ? (pending.first['payload'] as Map)['base_text'] : (a['text'] ?? '');
       final merged = <String, dynamic>{};
       for (final o in pending) {
         merged.addAll((o['payload'] as Map)['fields'] as Map<String, dynamic>);
         _db.outboxDone(o['seq'] as int);
       }
       merged.addAll(fields);
-      _db.queue('ann_patch', id, {'fields': merged, 'base': base});
+      _db.queue('ann_patch', id, {'fields': merged, 'base': base, 'base_text': ?baseText});
     }
     _db.changed();
   }
