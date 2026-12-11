@@ -30,6 +30,15 @@ void main() {
     await pumpFor(t, 4000);
     final s = Speaker.instance;
     final before = s.index;
+    var spoken = 0; // parts finished while M2 was in the background
+    var last = s.index;
+    void count() {
+      if (s.index != last) {
+        spoken++;
+        last = s.index;
+      }
+    }
+    s.addListener(count);
     final watch = Stopwatch()..start();
     step('Reading part ${before + 1} of ${s.parts.length}; going to the background');
     debugPrint('M2TEST BG 50');
@@ -39,7 +48,9 @@ void main() {
       await pumpFor(t, 1000);
     }
     step('Back after ${watch.elapsed.inSeconds} s: part ${s.index + 1} of ${s.parts.length}, still playing: ${s.playing}');
-    expect(s.index > before, isTrue, reason: 'reading did not continue in the background');
+    s.removeListener(count);
+    step('  parts finished while in the background: $spoken');
+    expect(spoken, greaterThan(0), reason: 'reading did not continue in the background');
     await s.stop();
     Db.instance.wipe();
     step('BACKGROUND AUDIO PASSED');
