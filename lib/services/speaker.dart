@@ -79,7 +79,9 @@ class Speaker extends ChangeNotifier {
     while (playing && run == _run && index < parts.length) {
       // Android and iOS treat 0.5 as normal speed.
       await _tts.setSpeechRate((rate * 0.5).clamp(0.1, 1.0));
+      final started = DateTime.now();
       await _tts.speak(parts[index]);
+      if (kDebugMode) debugPrint('M2 listen: part ${index + 1}/${parts.length} spoken in ${DateTime.now().difference(started).inSeconds}s (playing $playing)');
       if (!playing || run != _run) return;
       index++;
       Db.instance.setMeta(_key, '$index');

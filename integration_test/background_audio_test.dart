@@ -32,14 +32,14 @@ void main() {
     final before = s.index;
     final watch = Stopwatch()..start();
     step('Reading part ${before + 1} of ${s.parts.length}; going to the background');
-    debugPrint('M2TEST BG 80');
+    debugPrint('M2TEST BG 50');
     // Frames stop while M2 is in the background; this returns once it is back in front.
     await pumpFor(t, 3000);
-    while (watch.elapsed.inSeconds < 85) {
+    while (watch.elapsed.inSeconds < 55) {
       await pumpFor(t, 1000);
     }
     step('Back after ${watch.elapsed.inSeconds} s: part ${s.index + 1} of ${s.parts.length}, still playing: ${s.playing}');
-    expect(s.index > before || !s.playing && s.index == 0, isTrue, reason: 'reading did not continue in the background');
+    expect(s.index > before, isTrue, reason: 'reading did not continue in the background');
     await s.stop();
     Db.instance.wipe();
     step('BACKGROUND AUDIO PASSED');
