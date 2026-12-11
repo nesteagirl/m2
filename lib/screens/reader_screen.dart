@@ -1,3 +1,5 @@
+import 'listen_bar.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -164,7 +166,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
         'text': note.trim(),
         'color': highlightColours[_colour],
         'positions': [
-          {'top_left': {'x': x, 'y': y}, 'bottom_right': {'x': x + 20, 'y': y - 20}, 'page': boxes.first['page']},
+          {
+            'top_left': {'x': x, 'y': y},
+            'bottom_right': {'x': x + 20, 'y': y - 20},
+            'page': boxes.first['page'],
+          },
         ],
         'group_id': ?doc?['group_id'],
       });
@@ -194,52 +200,64 @@ class _ReaderScreenState extends State<ReaderScreen> {
       isScrollControlled: true,
       builder: (c) => Padding(
         padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + MediaQuery.viewInsetsOf(c).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(isHighlight ? t['ann.highlight'] : t['ann.note'], style: Theme.of(c).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          if (isHighlight)
-            Row(children: [
-              for (final col in highlightColours)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () {
-                      _lib.updateAnnotation(a['id'] as String, {'color': col});
-                      Navigator.pop(c, 'colour');
-                    },
-                    child: CircleAvatar(
-                      radius: 18,
-                      backgroundColor: Color.fromARGB(255, col['r']!, col['g']!, col['b']!),
-                      child: _sameColour(a['color'] as Map?, col) ? const Icon(Icons.check, color: Colors.black54) : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(isHighlight ? t['ann.highlight'] : t['ann.note'], style: Theme.of(c).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            if (isHighlight)
+              Row(
+                children: [
+                  for (final col in highlightColours)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          _lib.updateAnnotation(a['id'] as String, {'color': col});
+                          Navigator.pop(c, 'colour');
+                        },
+                        child: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Color.fromARGB(255, col['r']!, col['g']!, col['b']!),
+                          child: _sameColour(a['color'] as Map?, col)
+                              ? const Icon(Icons.check, color: Colors.black54)
+                              : null,
+                        ),
+                      ),
                     ),
-                  ),
+                ],
+              ),
+            const SizedBox(height: 12),
+            if (!isHighlight)
+              TextField(
+                controller: ctl,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 8,
+                decoration: InputDecoration(
+                  hintText: isHighlight ? t['ann.addComment'] : t['ann.newNote'],
+                  border: const OutlineInputBorder(),
                 ),
-            ]),
-          const SizedBox(height: 12),
-          if (!isHighlight) TextField(
-            controller: ctl,
-            autofocus: true,
-            minLines: 2,
-            maxLines: 8,
-            decoration: InputDecoration(
-              hintText: isHighlight ? t['ann.addComment'] : t['ann.newNote'],
-              border: const OutlineInputBorder(),
+              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () => Navigator.pop(c, 'delete'),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(t['common.delete']),
+                ),
+                const Spacer(),
+                TextButton(onPressed: () => Navigator.pop(c), child: Text(t['common.cancel'])),
+                const SizedBox(width: 8),
+                if (!isHighlight)
+                  FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: Text(t['common.save'])),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            TextButton.icon(
-              onPressed: () => Navigator.pop(c, 'delete'),
-              icon: const Icon(Icons.delete_outline),
-              label: Text(t['common.delete']),
-            ),
-            const Spacer(),
-            TextButton(onPressed: () => Navigator.pop(c), child: Text(t['common.cancel'])),
-            const SizedBox(width: 8),
-            if (!isHighlight) FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: Text(t['common.save'])),
-          ]),
-        ]),
+          ],
+        ),
       ),
     );
     if (result == 'delete') {
@@ -281,14 +299,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ..blendMode = _night ? BlendMode.screen : BlendMode.multiply;
       for (final pos in (a['positions'] as List).cast<Map>()) {
         if (pos['page'] != page.pageNumber) continue;
-        final r = PageGeometry.fromMendeley(pos, page).toRect(page: page, scaledPageSize: pageRect.size).translate(pageRect.left, pageRect.top);
+        final r = PageGeometry.fromMendeley(
+          pos,
+          page,
+        ).toRect(page: page, scaledPageSize: pageRect.size).translate(pageRect.left, pageRect.top);
         canvas.drawRect(r, paint);
       }
       if ((a['text'] as String?)?.isNotEmpty == true) {
         // A small mark at the end of a highlight that has a comment.
-        final last = (a['positions'] as List).cast<Map>().lastWhere((p) => p['page'] == page.pageNumber, orElse: () => {});
+        final last = (a['positions'] as List).cast<Map>().lastWhere(
+          (p) => p['page'] == page.pageNumber,
+          orElse: () => {},
+        );
         if (last.isNotEmpty) {
-          final r = PageGeometry.fromMendeley(last, page).toRect(page: page, scaledPageSize: pageRect.size).translate(pageRect.left, pageRect.top);
+          final r = PageGeometry.fromMendeley(
+            last,
+            page,
+          ).toRect(page: page, scaledPageSize: pageRect.size).translate(pageRect.left, pageRect.top);
           canvas.drawCircle(r.topRight, 4, Paint()..color = Colors.orange.shade700);
         }
       }
@@ -303,21 +330,27 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (pos['page'] != page.pageNumber) continue;
         // The icon is centred on the note's anchor point: correct on rotated pages too.
         final c = PageGeometry.noteAnchor(pos, page).toOffset(page: page, scaledPageSize: pageRect.size);
-        out.add(Positioned(
-          left: c.dx - 16,
-          top: c.dy - 16,
-          child: PdfOverlayInteractionRegion(
-            onTap: (_) {
-              _editAnnotation(a);
-              return true;
-            },
-            child: Tooltip(
-              message: a['text'] as String? ?? '',
-              child: Icon(Icons.sticky_note_2, size: 32, color: annotationColor(a, Brightness.light).withValues(alpha: 1),
-                  shadows: const [Shadow(blurRadius: 2, color: Colors.black45)]),
+        out.add(
+          Positioned(
+            left: c.dx - 16,
+            top: c.dy - 16,
+            child: PdfOverlayInteractionRegion(
+              onTap: (_) {
+                _editAnnotation(a);
+                return true;
+              },
+              child: Tooltip(
+                message: a['text'] as String? ?? '',
+                child: Icon(
+                  Icons.sticky_note_2,
+                  size: 32,
+                  color: annotationColor(a, Brightness.light).withValues(alpha: 1),
+                  shadows: const [Shadow(blurRadius: 2, color: Colors.black45)],
+                ),
+              ),
             ),
           ),
-        ));
+        );
         break;
       }
     }
@@ -344,15 +377,26 @@ class _ReaderScreenState extends State<ReaderScreen> {
         actions: [
           if (_searching) ...[
             if (_searcher.isSearching)
-              const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              )
             else if (_searchCtl.text.isNotEmpty)
               Center(
-                child: Text(_searcher.matches.isEmpty
-                    ? t['reader.noMatches']
-                    : '${(_searcher.currentIndex ?? 0) + 1} / ${_searcher.matches.length}'),
+                child: Text(
+                  _searcher.matches.isEmpty
+                      ? t['reader.noMatches']
+                      : '${(_searcher.currentIndex ?? 0) + 1} / ${_searcher.matches.length}',
+                ),
               ),
-            IconButton(icon: const Icon(Icons.keyboard_arrow_up), onPressed: _searcher.hasMatches ? _searcher.goToPrevMatch : null),
-            IconButton(icon: const Icon(Icons.keyboard_arrow_down), onPressed: _searcher.hasMatches ? _searcher.goToNextMatch : null),
+            IconButton(
+              icon: const Icon(Icons.keyboard_arrow_up),
+              onPressed: _searcher.hasMatches ? _searcher.goToPrevMatch : null,
+            ),
+            IconButton(
+              icon: const Icon(Icons.keyboard_arrow_down),
+              onPressed: _searcher.hasMatches ? _searcher.goToNextMatch : null,
+            ),
             IconButton(
               icon: const Icon(Icons.close),
               onPressed: () => setState(() {
@@ -362,12 +406,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
               }),
             ),
           ] else ...[
-            IconButton(tooltip: t['reader.search'], icon: const Icon(Icons.search), onPressed: () => setState(() => _searching = true)),
+            IconButton(
+              tooltip: t['reader.search'],
+              icon: const Icon(Icons.search),
+              onPressed: () => setState(() => _searching = true),
+            ),
             PopupMenuButton<int>(
               tooltip: t['reader.colour'],
-              icon: Icon(Icons.border_color,
-                  color: Color.fromARGB(255, highlightColours[_colour]['r']!, highlightColours[_colour]['g']!, highlightColours[_colour]['b']!),
-                  shadows: const [Shadow(blurRadius: 1.5, color: Colors.black54)]),
+              icon: Icon(
+                Icons.border_color,
+                color: Color.fromARGB(
+                  255,
+                  highlightColours[_colour]['r']!,
+                  highlightColours[_colour]['g']!,
+                  highlightColours[_colour]['b']!,
+                ),
+                shadows: const [Shadow(blurRadius: 1.5, color: Colors.black54)],
+              ),
               onSelected: (i) {
                 setState(() => _colour = i);
                 _db.setMeta('highlight_colour', '$i');
@@ -376,15 +431,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 for (var i = 0; i < highlightColours.length; i++)
                   PopupMenuItem(
                     value: i,
-                    child: Row(children: [
-                      CircleAvatar(
-                        radius: 12,
-                        backgroundColor: Color.fromARGB(255, highlightColours[i]['r']!, highlightColours[i]['g']!, highlightColours[i]['b']!),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(t['colour.$i']),
-                      if (i == _colour) ...[const Spacer(), const Icon(Icons.check, size: 18)],
-                    ]),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 12,
+                          backgroundColor: Color.fromARGB(
+                            255,
+                            highlightColours[i]['r']!,
+                            highlightColours[i]['g']!,
+                            highlightColours[i]['b']!,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(t['colour.$i']),
+                        if (i == _colour) ...[const Spacer(), const Icon(Icons.check, size: 18)],
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -422,96 +484,145 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ],
         ],
       ),
-      body: Row(children: [
-        Expanded(
-          child: PdfViewer.file(
-            widget.path,
-            controller: _controller,
-            params: PdfViewerParams(
-              backgroundColor: _night ? const Color(0xFF1E1E1E) : const Color(0xFFE8E8E8),
-              pageImageColorFilter: _night
-                  ? const ColorFilter.matrix([-0.9, 0, 0, 0, 230, 0, -0.9, 0, 0, 230, 0, 0, -0.9, 0, 230, 0, 0, 0, 1, 0])
-                  : null,
-              pagePaintCallbacks: [_paintHighlights, _searcher.pageTextMatchPaintCallback],
-              pageOverlaysBuilder: _noteOverlays,
-              textSelectionParams: const PdfTextSelectionParams(enabled: true),
-              onViewerReady: (_, controller) async {
-                _loadQuotes();
-                // Open at the chosen article page size, top left of the first page.
-                final z = PageZoom.instance.value;
-                if (z > 1.0) {
-                  await controller.setZoom(controller.centerPosition, controller.currentZoom * z, duration: Duration.zero);
-                  await controller.goToPage(pageNumber: 1, anchor: PdfPageAnchor.topLeft, duration: Duration.zero);
-                }
-              },
-              customizeContextMenuItems: (params, items) {
-                if (params.contextMenuFor != PdfViewerPart.selectedText) return;
-                items.insertAll(0, [
-                  ContextMenuButtonItem(
-                    label: t['ann.highlight'],
-                    onPressed: () {
-                      params.dismissContextMenu();
-                      _highlightSelection(params.textSelectionDelegate);
-                    },
-                  ),
-                  ContextMenuButtonItem(
-                    label: t['ann.highlightWithComment'],
-                    onPressed: () {
-                      params.dismissContextMenu();
-                      _highlightSelection(params.textSelectionDelegate, withNote: true);
-                    },
-                  ),
-                ]);
-              },
-              onGeneralTap: (context, controller, details) {
-                final hit = controller.getPdfPageHitTestResult(details.documentPosition, useDocumentLayoutCoordinates: true);
-                if (hit == null) return false;
-                if (_placingNote && details.type == PdfViewerGeneralTapType.tap) {
-                  setState(() => _placingNote = false);
-                  _addNoteAt(hit.page, hit.offset);
-                  return true;
-                }
-                if (details.type == PdfViewerGeneralTapType.tap && details.tapOn != PdfViewerPart.selectedText) {
-                  final a = _annotationAt(hit.page, hit.offset);
-                  if (a != null) {
-                    _editAnnotation(a);
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: ListenBar(docId: widget.docId),
+        ),
+      ),
+      body: Row(
+        children: [
+          Expanded(
+            child: PdfViewer.file(
+              widget.path,
+              controller: _controller,
+              params: PdfViewerParams(
+                backgroundColor: _night ? const Color(0xFF1E1E1E) : const Color(0xFFE8E8E8),
+                pageImageColorFilter: _night
+                    ? const ColorFilter.matrix([
+                        -0.9,
+                        0,
+                        0,
+                        0,
+                        230,
+                        0,
+                        -0.9,
+                        0,
+                        0,
+                        230,
+                        0,
+                        0,
+                        -0.9,
+                        0,
+                        230,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                      ])
+                    : null,
+                pagePaintCallbacks: [_paintHighlights, _searcher.pageTextMatchPaintCallback],
+                pageOverlaysBuilder: _noteOverlays,
+                textSelectionParams: const PdfTextSelectionParams(enabled: true),
+                onViewerReady: (_, controller) async {
+                  _loadQuotes();
+                  // Open at the chosen article page size, top left of the first page.
+                  final z = PageZoom.instance.value;
+                  if (z > 1.0) {
+                    await controller.setZoom(
+                      controller.centerPosition,
+                      controller.currentZoom * z,
+                      duration: Duration.zero,
+                    );
+                    await controller.goToPage(pageNumber: 1, anchor: PdfPageAnchor.topLeft, duration: Duration.zero);
+                  }
+                },
+                customizeContextMenuItems: (params, items) {
+                  if (params.contextMenuFor != PdfViewerPart.selectedText) return;
+                  items.insertAll(0, [
+                    ContextMenuButtonItem(
+                      label: t['ann.highlight'],
+                      onPressed: () {
+                        params.dismissContextMenu();
+                        _highlightSelection(params.textSelectionDelegate);
+                      },
+                    ),
+                    ContextMenuButtonItem(
+                      label: t['ann.highlightWithComment'],
+                      onPressed: () {
+                        params.dismissContextMenu();
+                        _highlightSelection(params.textSelectionDelegate, withNote: true);
+                      },
+                    ),
+                  ]);
+                },
+                onGeneralTap: (context, controller, details) {
+                  final hit = controller.getPdfPageHitTestResult(
+                    details.documentPosition,
+                    useDocumentLayoutCoordinates: true,
+                  );
+                  if (hit == null) return false;
+                  if (_placingNote && details.type == PdfViewerGeneralTapType.tap) {
+                    setState(() => _placingNote = false);
+                    _addNoteAt(hit.page, hit.offset);
                     return true;
                   }
-                }
-                if (details.type == PdfViewerGeneralTapType.longPress && details.tapOn == PdfViewerPart.background) {
-                  _addNoteAt(hit.page, hit.offset);
-                  return true;
-                }
-                return false;
-              },
-              loadingBannerBuilder: (context, done, total) => Center(child: Text(t['common.loading'])),
+                  if (details.type == PdfViewerGeneralTapType.tap && details.tapOn != PdfViewerPart.selectedText) {
+                    final a = _annotationAt(hit.page, hit.offset);
+                    if (a != null) {
+                      _editAnnotation(a);
+                      return true;
+                    }
+                  }
+                  if (details.type == PdfViewerGeneralTapType.longPress && details.tapOn == PdfViewerPart.background) {
+                    _addNoteAt(hit.page, hit.offset);
+                    return true;
+                  }
+                  return false;
+                },
+                loadingBannerBuilder: (context, done, total) => Center(child: Text(t['common.loading'])),
+              ),
             ),
           ),
-        ),
-        if (_showPanel) ...[
-          const VerticalDivider(width: 1),
-          SizedBox(
-            width: 320,
-            child: _anns.isEmpty
-                ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(t['reader.noAnnotations'], textAlign: TextAlign.center)))
-                : ListView(children: [
-                    for (final a in [..._anns]..sort((x, y) => _firstPage(x).compareTo(_firstPage(y))))
-                      ListTile(
-                        leading: Icon(a['type'] == 'highlight' ? Icons.border_color : Icons.sticky_note_2_outlined,
-                            color: annotationColor(a, theme.brightness)),
-                        title: Text(
-                            (a['text'] as String?)?.isNotEmpty == true
-                                ? a['text'] as String
-                                : (_quotes[a['id']]?.isNotEmpty == true ? '“${_quotes[a['id']]}”' : t['ann.highlightNoText']),
-                            maxLines: 3, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(t.f('ann.page', {'n': _firstPage(a)})),
-                        onTap: () => _controller.goToPage(pageNumber: _firstPage(a)),
-                        onLongPress: () => _editAnnotation(a),
+          if (_showPanel) ...[
+            const VerticalDivider(width: 1),
+            SizedBox(
+              width: 320,
+              child: _anns.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(t['reader.noAnnotations'], textAlign: TextAlign.center),
                       ),
-                  ]),
-          ),
+                    )
+                  : ListView(
+                      children: [
+                        for (final a in [..._anns]..sort((x, y) => _firstPage(x).compareTo(_firstPage(y))))
+                          ListTile(
+                            leading: Icon(
+                              a['type'] == 'highlight' ? Icons.border_color : Icons.sticky_note_2_outlined,
+                              color: annotationColor(a, theme.brightness),
+                            ),
+                            title: Text(
+                              (a['text'] as String?)?.isNotEmpty == true
+                                  ? a['text'] as String
+                                  : (_quotes[a['id']]?.isNotEmpty == true
+                                        ? '“${_quotes[a['id']]}”'
+                                        : t['ann.highlightNoText']),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(t.f('ann.page', {'n': _firstPage(a)})),
+                            onTap: () => _controller.goToPage(pageNumber: _firstPage(a)),
+                            onLongPress: () => _editAnnotation(a),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 

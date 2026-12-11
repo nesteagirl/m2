@@ -108,3 +108,5 @@ asking). Archive is not offered in group or Trash views. Tested with integration
 
 Whole library offline by default (every PDF downloaded); untick "Whole library" on the Offline reading screen to pick folders instead.
 Unread papers: a dot in front and a heavier title; read titles are plain and grey.
+
+Listen (paper details → Listen → Abstract / Whole article): the tablet's own speech engine reads it aloud (Google's on Android, chosen when installed; Apple's on iOS). Nothing is sent anywhere, so it works offline once the voices are on the tablet; whole articles need the PDF on the tablet, and the reference list is skipped. Remembers where it stopped per paper; speed 0.75-2x. Chinese text gets a Chinese voice. Tested with integration_test/listen_test.dart.

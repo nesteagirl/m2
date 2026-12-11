@@ -291,6 +291,12 @@ class Db extends ChangeNotifier {
   // ---------- full text ----------
   bool isIndexed(String fileId) => _db.select('SELECT indexed FROM files WHERE id=?', [fileId]).firstOrNull?['indexed'] == 1;
 
+  /// The PDF text of a paper, one entry per page (empty if not read yet).
+  List<String> pageTexts(String docId) => _db
+      .select('SELECT body FROM pdf_text WHERE document_id=? ORDER BY page', [docId])
+      .map((r) => r['body'] as String? ?? '')
+      .toList();
+
   void saveText(String docId, String fileId, List<String> pages) {
     _db.execute('DELETE FROM pdf_text WHERE document_id=?', [docId]);
     final stmt = _db.prepare('INSERT INTO pdf_text(document_id,page,body) VALUES(?,?,?)');
