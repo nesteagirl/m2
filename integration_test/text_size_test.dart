@@ -36,6 +36,13 @@ void main() {
     debugPrint('M2TEST SHOT library');
     await pumpFor(t, 6000);
 
+    step('Search box at the largest size: ${t.getSize(find.byType(TextField).first).width} wide');
+    await tap(t, find.byKey(const Key('search-source')));
+    expect(find.text('Mendeley catalogue'), findsOneWidget);
+    debugPrint('M2TEST SHOT sources');
+    await pumpFor(t, 4000);
+    await tap(t, find.text('My library').last);
+
     step('Every screen at the largest size');
     final title = Db.instance.documents(view: 'all').first['title'] as String;
     await tap(t, find.text(title).first);

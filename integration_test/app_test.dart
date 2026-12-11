@@ -268,7 +268,7 @@ void main() {
     // ------------------------------------------------------------------ search online
     step('Search online and add a result');
     final before = Db.instance.documents(view: 'all').map((d) => d['id']).toSet();
-    await tap(t, find.descendant(of: find.byType(AppBar), matching: find.text('My library')).first);
+    await tap(t, find.byKey(const Key('search-source')));
     await tap(t, find.text('Mendeley catalogue').last);
     await tap(t, find.byType(TextField).first);
     await t.enterText(find.byType(TextField).first, 'learning representations by back-propagating errors');

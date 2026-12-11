@@ -22,7 +22,8 @@ int shownTotal(WidgetTester t) {
 
 /// Chooses what the main search box searches: 'My library', 'Mendeley catalogue' or 'Scopus'.
 Future<void> pickSource(WidgetTester t, String from, String to) async {
-  await tap(t, find.descendant(of: find.byType(AppBar), matching: find.text(from)).first);
+  expect(find.byTooltip(from), findsOneWidget);
+  await tap(t, find.byKey(const Key('search-source')));
   await tap(t, find.text(to).last);
 }
 
@@ -46,7 +47,7 @@ void main() {
     Db.instance.setMeta('scopus_filters', null);
 
     step('No key yet: Scopus asks for one');
-    expect(find.text('My library'), findsOneWidget);
+    expect(find.byTooltip('My library'), findsOneWidget);
     await pickSource(t, 'My library', 'Scopus');
     await searchFor(t, 'market entry');
     await waitFor(t, find.textContaining('Enter your Scopus key first'));
@@ -149,7 +150,7 @@ void main() {
     step('Picking a folder or view returns to My library');
     await pickSource(t, 'My library', 'Scopus');
     await tap(t, find.text('Favourites'));
-    expect(find.descendant(of: find.byType(AppBar), matching: find.text('My library')), findsOneWidget);
+    expect(find.byTooltip('My library'), findsOneWidget);
     await tap(t, find.text('All papers'));
 
     step('Hide and show the side panel');

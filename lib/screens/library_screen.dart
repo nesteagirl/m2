@@ -105,29 +105,42 @@ class _LibraryScreenState extends State<LibraryScreen> {
             _db.setMeta('sidebar_hidden', _sidebar ? null : '1');
           },
         ),
-        title: const Text('M2'),
-        actions: [
-          SizedBox(
-            width: (MediaQuery.sizeOf(context).width * 0.45).clamp(320.0, 560.0),
-            child: TextField(
+        title: Row(children: [
+          const Text('M2'),
+          const SizedBox(width: 24),
+          Expanded(
+            child: LayoutBuilder(builder: (context, box) {
+            // Show the source's name only when the box still leaves room to type.
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            final label = box.maxWidth >= 400 * scale;
+            String name(String s) => s == 'scopus' ? 'Scopus' : t['src.$s'];
+            const icons = {'library': Icons.library_books_outlined, 'mendeley': Icons.public, 'scopus': Icons.travel_explore};
+            return TextField(
               controller: _searchCtl,
               textInputAction: TextInputAction.search,
+              style: Theme.of(context).textTheme.bodyLarge,
               decoration: InputDecoration(
                 hintText: t['search.hint.$_source'],
-                prefixIcon: Padding(
-                  padding: const EdgeInsets.only(left: 12, right: 4),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _source,
-                      isDense: true,
-                      borderRadius: BorderRadius.circular(12),
-                      onChanged: (v) => _setSource(v!),
-                      items: [
-                        DropdownMenuItem(value: 'library', child: Text(t['src.library'])),
-                        DropdownMenuItem(value: 'mendeley', child: Text(t['src.mendeley'])),
-                        const DropdownMenuItem(value: 'scopus', child: Text('Scopus')),
-                      ],
-                    ),
+                prefixIconConstraints: const BoxConstraints(minHeight: 40),
+                prefixIcon: PopupMenuButton<String>(
+                  key: const Key('search-source'),
+                  tooltip: name(_source),
+                  initialValue: _source,
+                  onSelected: _setSource,
+                  itemBuilder: (_) => [
+                    for (final s in ['library', 'mendeley', 'scopus'])
+                      PopupMenuItem(
+                        value: s,
+                        child: Row(children: [Icon(icons[s]), const SizedBox(width: 12), Text(name(s))]),
+                      ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12, right: 6),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icons[_source]),
+                      if (label) ...[const SizedBox(width: 6), Text(name(_source), style: Theme.of(context).textTheme.bodyLarge)],
+                      const Icon(Icons.arrow_drop_down),
+                    ]),
                   ),
                 ),
                 suffixIcon: IconButton(
@@ -149,8 +162,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onSubmitted: (v) {
                 if (_source != 'library') _online.currentState?.search(v);
               },
-            ),
+            );
+            }),
           ),
+        ]),
+        actions: [
           const SizedBox(width: 8),
           if (_source == 'library')
             PopupMenuButton<String>(
