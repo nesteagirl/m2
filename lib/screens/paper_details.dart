@@ -208,7 +208,7 @@ class _PaperDetailsState extends State<PaperDetails> {
           [d['volume'], d['issue'], d['pages']].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
         ),
         field('DOI', ids['doi']),
-        field(t['field.abstract'], d['abstract']),
+        if ((d['abstract'] as String?)?.trim().isNotEmpty == true) _Abstract(text: d['abstract'] as String),
         const Divider(height: 32),
         Text(t['paper.tags'], style: theme.textTheme.titleSmall),
         const SizedBox(height: 8),
@@ -601,6 +601,61 @@ class _CiteDialogState extends State<_CiteDialog> {
           label: Text(t['cite.copy']),
         ),
       ],
+    );
+  }
+}
+
+
+/// The abstract, with its own A− / A+ size buttons (kept on the tablet, on top of the app's text size).
+class _Abstract extends StatefulWidget {
+  const _Abstract({required this.text});
+  final String text;
+  @override
+  State<_Abstract> createState() => _AbstractState();
+}
+
+class _AbstractState extends State<_Abstract> {
+  static const _min = 0.8, _max = 2.4;
+  double get _size => double.tryParse(Db.instance.meta('abstract_size') ?? '') ?? 1.0;
+
+  void _change(double by) {
+    final v = (_size + by).clamp(_min, _max);
+    Db.instance.setMeta('abstract_size', (v - 1.0).abs() < 0.01 ? null : v.toStringAsFixed(1));
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    final theme = Theme.of(context);
+    final base = theme.textTheme.bodyLarge!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text(t['field.abstract'], style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline)),
+          const Spacer(),
+          IconButton(
+            key: const Key('abstract-smaller'),
+            tooltip: t['abstract.smaller'],
+            visualDensity: VisualDensity.compact,
+            onPressed: _size <= _min ? null : () => _change(-0.2),
+            icon: const Icon(Icons.text_decrease),
+          ),
+          IconButton(
+            key: const Key('abstract-larger'),
+            tooltip: t['abstract.larger'],
+            visualDensity: VisualDensity.compact,
+            onPressed: _size >= _max ? null : () => _change(0.2),
+            icon: const Icon(Icons.text_increase),
+          ),
+        ]),
+        SelectableText(
+          widget.text,
+          key: const Key('abstract-text'),
+          style: base.copyWith(fontSize: (base.fontSize ?? 16) * _size, height: 1.5),
+        ),
+      ]),
     );
   }
 }

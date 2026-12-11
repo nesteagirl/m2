@@ -110,3 +110,5 @@ Whole library offline by default (every PDF downloaded); untick "Whole library" 
 Unread papers: heavy title; read titles are plain and grey (no dot, Brian 12/11/2026).
 
 Listen (paper details → Listen → Abstract / Whole article): the tablet's own speech engine reads it aloud (Google's on Android, chosen when installed; Apple's on iOS). Nothing is sent anywhere, so it works offline once the voices are on the tablet; whole articles need the PDF on the tablet, and the reference list is skipped. Remembers where it stopped per paper; speed 0.75-2x. Chinese text gets a Chinese voice. Tested with integration_test/listen_test.dart.
+
+Abstract on the details page has its own A−/A+ buttons (80-240 %, kept on the tablet), on top of the app text size. Tested with integration_test/abstract_test.dart.
