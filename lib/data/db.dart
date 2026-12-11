@@ -224,8 +224,9 @@ class Db extends ChangeNotifier {
 
   void setGroupOffline(String id, bool on) => _db.execute('UPDATE groups SET offline=? WHERE id=?', [on ? 1 : 0, id]);
 
-  bool get allOffline => meta('offline_all') == '1';
-  set allOffline(bool v) => setMeta('offline_all', v ? '1' : null);
+  /// Every paper is kept on the tablet unless the person untick "Whole library" (Brian's default).
+  bool get allOffline => meta('offline_all') != '0';
+  set allOffline(bool v) => setMeta('offline_all', v ? null : '0');
 
   /// Papers whose PDFs should be kept on the tablet: in a ticked folder or group, or everything.
   Set<String> offlineDocumentIds() {

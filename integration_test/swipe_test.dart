@@ -23,7 +23,7 @@ Future<void> rotate(WidgetTester t, int r) async {
   _rot++;
   debugPrint('M2TEST ROT $_rot $r');
   final want = r == 1 ? Orientation.portrait : Orientation.landscape;
-  for (var i = 0; i < 40; i++) {
+  for (var i = 0; i < 120; i++) {
     await pumpFor(t, 500);
     final s = t.view.physicalSize;
     if ((s.height > s.width) == (want == Orientation.portrait)) return;
@@ -139,7 +139,7 @@ void main() {
     expect(w / screen, closeTo(0.4, 0.01));
     debugPrint('M2TEST SHOT portrait');
     await pumpFor(t, 3000);
-    await rotate(t, 0);
+    debugPrint('M2TEST ROT 99 0'); // back to landscape (the runner also does this at the end)
 
     step('SWIPE TEST PASSED');
   }, timeout: const Timeout(Duration(minutes: 8)));

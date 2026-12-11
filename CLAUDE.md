@@ -55,7 +55,7 @@ $appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
 & $appstore publish .\build\app\outputs\flutter-apk\app-release.apk -Changelog "What changed"
 ```
 
-Package `com.agalica.m2`; 1.0.0 to 1.0.8 published 12/11/2026 (admins only until Brian picks who has it).
+Package `com.agalica.m2`; 1.0.0 to 1.0.9 published 12/11/2026 (admins only until Brian picks who has it).
 
 Group libraries: tested 12/11/2026 with integration_test/group_test.dart against a private test group
 ("M2 TEST group - safe to delete", deleted afterwards: recreate it with one paper and PDF to rerun); adding a paper while a group is shown puts it in that group.
@@ -65,8 +65,7 @@ Group libraries: tested 12/11/2026 with integration_test/group_test.dart against
 - From 1.0.3, M2 checks the Agalica App Store each time it opens or comes to the front (no sign-in),
   downloads a newer version, checks its fingerprint and opens Android's installer (Android always asks
   to confirm; the first time it also asks to allow installs from M2). Offline it does nothing.
-- Text size (menu): 80-160 % on top of the tablet's own setting, kept on the tablet. PDF pages are
-  zoomed in the reader as before. Tested with integration_test/text_size_test.dart.
+- Text size (menu): two sliders, kept on the tablet. Paper list and screens: 80-160 % on top of the tablet's own setting. Article pages: PDFs open 100-200 % of page width, top left of page 1 (PDF text cannot reflow, so this is a zoom). Tested with integration_test/text_size_test.dart.
 
 ## Scopus search
 
@@ -106,3 +105,6 @@ asking). Archive is not offered in group or Trash views. Tested with integration
   prints "M2TEST NET n mode" (airplane / none / on / flap) and to turn it on "M2TEST ROT n 0|1" (swipe
   test): adb shell cmd connectivity airplane-mode enable|disable, svc wifi / svc data enable|disable,
   settings put system user_rotation 0|1.
+
+Whole library offline by default (every PDF downloaded); untick "Whole library" on the Offline reading screen to pick folders instead.
+Unread papers: a dot in front and a heavier title; read titles are plain and grey.

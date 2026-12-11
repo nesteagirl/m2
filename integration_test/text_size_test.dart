@@ -6,6 +6,13 @@ import 'package:integration_test/integration_test.dart';
 import 'package:m2/data/db.dart';
 import 'package:m2/main.dart' as app;
 import 'package:m2/services/text_size.dart';
+import 'package:m2/api/mendeley.dart';
+import 'package:m2/data/library.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdfrx/pdfrx.dart';
+import 'dart:io';
+
+import 'offline_test.dart' show tinyPdf;
 
 import 'app_test.dart' show pumpFor, waitFor, tap, inDialog, syncNow, step;
 
@@ -24,7 +31,7 @@ void main() {
     step('Menu → Text size → largest');
     await tap(t, find.byType(PopupMenuButton<String>).last);
     await tap(t, find.text('Text size'));
-    final slider = inDialog(find.byType(Slider));
+    final slider = find.byKey(const Key('size-screens'));
     await t.drag(slider, const Offset(600, 0));
     await pumpFor(t);
     expect(TextSize.instance.value, TextSize.max);
@@ -72,6 +79,40 @@ void main() {
     await t.pageBack();
     await pumpFor(t);
 
+    step('Article pages: open 200 % larger');
+    final dir = await getTemporaryDirectory();
+    final pdf = File('${dir.path}/m2-textsize-test.pdf')..writeAsBytesSync(tinyPdf('M2 text size test page'));
+    addTearDown(() async {
+      for (final d in await Mendeley.instance.getAll('/documents', docType)) {
+        if (d['title'] == 'M2 TEXTSIZE TEST - safe to delete') await Mendeley.instance.delete('/documents/${d['id']}');
+      }
+    });
+    await Library.instance.importPdf(pdf, title: 'M2 TEXTSIZE TEST - safe to delete');
+    await syncNow(t);
+    await tap(t, find.text('M2 TEXTSIZE TEST - safe to delete').first);
+    await tap(t, find.text('Read'), 300);
+    await waitFor(t, find.byType(PdfViewer));
+    await pumpFor(t, 2500);
+    debugPrint('M2TEST SHOT page100');
+    await pumpFor(t, 3000);
+    await t.pageBack();
+    await pumpFor(t);
+    await tap(t, find.byType(PopupMenuButton<String>).last);
+    await tap(t, find.text('Text size'));
+    await t.drag(find.byKey(const Key('size-pages')), const Offset(600, 0));
+    await pumpFor(t);
+    expect(PageZoom.instance.value, PageZoom.max);
+    await tap(t, inDialog(find.text('OK')));
+    expect(Db.instance.meta('page_zoom'), '2.00');
+    await tap(t, find.text('Read'), 300);
+    await waitFor(t, find.byType(PdfViewer));
+    await pumpFor(t, 2500);
+    expect(t.takeException(), isNull);
+    debugPrint('M2TEST SHOT page200');
+    await pumpFor(t, 3000);
+    await t.pageBack();
+    await pumpFor(t);
+
     step('Cancel keeps the old size; Reset goes back to 100%');
     await tap(t, find.byType(PopupMenuButton<String>).last);
     await tap(t, find.text('Text size'));
@@ -85,6 +126,7 @@ void main() {
     await tap(t, inDialog(find.text('OK')));
     expect(TextSize.instance.value, 1.0);
     expect(Db.instance.meta('text_scale'), isNull);
+    expect(Db.instance.meta('page_zoom'), isNull);
 
     step('TEXT SIZE TEST PASSED');
   }, timeout: const Timeout(Duration(minutes: 6)));

@@ -289,11 +289,18 @@ void main() {
     await tap(t, find.byType(PopupMenuButton<String>).last);
     await tap(t, find.text('Offline reading & sync'));
     await waitFor(t, find.text('Whole library'));
+    expect(Db.instance.allOffline, isTrue, reason: 'whole library should be offline by default');
+    await tap(t, find.widgetWithText(CheckboxListTile, 'Whole library'));
+    expect(Db.instance.allOffline, isFalse);
     await tap(t, find.widgetWithText(CheckboxListTile, testFolder));
     expect(Db.instance.folders().firstWhere((f) => f['name'] == testFolder)['offline'], 1);
     await tap(t, find.widgetWithText(CheckboxListTile, testFolder));
     await tap(t, find.text('Remove other downloads'));
     await tap(t, inDialog(find.text('Cancel')));
+    await waitGone(t, find.byType(Dialog));
+    await pumpFor(t, 800);
+    Db.instance.allOffline = true; // back to the default (the tick box itself was checked above)
+    Db.instance.changed();
     await tap(t, find.text('Sync now'));
     await t.pageBack();
     await pumpFor(t);

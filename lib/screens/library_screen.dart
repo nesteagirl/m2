@@ -578,19 +578,38 @@ class _PaperList extends StatelessWidget {
             child: ListTile(
               selected: id == selected,
               onTap: () => onTap(id),
-              leading: Icon(
-                !(d['_has_file'] as bool)
-                    ? Icons.description_outlined
-                    : (d['_offline'] as bool)
-                    ? Icons.offline_pin
-                    : Icons.picture_as_pdf_outlined,
-                color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
+              // Unread: a dot in front, bold dark title. Read: plain, greyed title.
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    key: unread ? const Key('unread-dot') : null,
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: unread ? theme.colorScheme.primary : Colors.transparent,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Icon(
+                    !(d['_has_file'] as bool)
+                        ? Icons.description_outlined
+                        : (d['_offline'] as bool)
+                        ? Icons.offline_pin
+                        : Icons.picture_as_pdf_outlined,
+                    color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
+                  ),
+                ],
               ),
               title: Text(
                 (d['title'] as String?)?.trim().isNotEmpty == true ? d['title'] as String : t['paper.untitled'],
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: unread ? FontWeight.w600 : FontWeight.normal),
+                style: TextStyle(
+                  fontWeight: unread ? FontWeight.w800 : FontWeight.w400,
+                  color: unread ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               subtitle: Text(
                 [Db.authorsText(d), meta].where((s) => s.isNotEmpty).join('\n'),
