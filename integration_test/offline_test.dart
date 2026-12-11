@@ -1,3 +1,4 @@
+import 'dart:async';
 // Offline use: airplane mode, no connection (Wi-Fi and mobile data off) and an intermittent
 // connection, including answers lost mid-request. The computer running the test switches the
 // emulator's network when the test prints "M2TEST NET <n> <mode>" (see CLAUDE.md, Offline test).
@@ -30,10 +31,28 @@ const tag = 'm2-offline-test';
 
 var _net = 0;
 
+/// --dart-define=M2_SIM_NET=true (iPad simulator, which shares the Mac's connection): the network
+/// is cut inside the app instead of by the computer. Every request is sent to a closed local port,
+/// so it fails exactly as with no connection.
+const _simNet = bool.fromEnvironment('M2_SIM_NET');
+bool _simOffline = false;
+Timer? _flap;
+
+class _SimNet extends HttpOverrides {
+  @override
+  String findProxyFromEnvironment(Uri url, Map<String, String>? environment) =>
+      _simOffline ? 'PROXY 127.0.0.1:9' : 'DIRECT';
+}
+
 /// Asks the computer to switch the emulator's network, then waits until the tablet sees it.
 Future<void> network(WidgetTester t, String mode) async {
   _net++;
   debugPrint('M2TEST NET $_net $mode');
+  if (_simNet) {
+    _flap?.cancel();
+    _simOffline = mode != 'on';
+    if (mode == 'flap') _flap = Timer.periodic(const Duration(seconds: 3), (_) => _simOffline = !_simOffline);
+  }
   final wantOnline = mode == 'on';
   for (var i = 0; i < 90; i++) {
     await pumpFor(t, 1000);
@@ -113,6 +132,11 @@ Future<void> checkReadingOffline(WidgetTester t, String label, int papers) async
   await pumpFor(t, 3000);
   await t.pageBack();
   await pumpFor(t);
+  // Upright, details are on their own page: go back to the list too.
+  if (find.byKey(const Key('search-box')).evaluate().isEmpty) {
+    await t.pageBack();
+    await pumpFor(t);
+  }
   await t.enterText(find.byKey(const Key('search-box')), '');
   await pumpFor(t);
 
@@ -135,6 +159,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('M2: offline', (t) async {
+    if (_simNet) HttpOverrides.global = _SimNet();
     app.main();
     await pumpFor(t, 3000);
     await waitFor(t, find.text('All papers'));
