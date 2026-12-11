@@ -72,7 +72,7 @@ void main() {
 
     step('Folder counts');
     final folder = Db.instance.folders().first;
-    final n = Db.instance.count('folder:${folder['id']}');
+    final n = Db.instance.folderTreeCount(folder['id'] as String);
     final row = find.ancestor(of: find.text(folder['name'] as String), matching: find.byType(ListTile));
     expect(find.descendant(of: row.first, matching: find.text('$n')), findsOneWidget);
     step('  "${folder['name']}" shows $n');

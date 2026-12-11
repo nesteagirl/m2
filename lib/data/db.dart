@@ -162,6 +162,14 @@ class Db extends ChangeNotifier {
 
   int count(String view) => documents(view: view).length;
 
+  /// Papers in a folder and all its subfolders, each counted once (Trash left out).
+  int folderTreeCount(String folderId) => _db.select('''
+      WITH RECURSIVE tree(id) AS (
+        SELECT ? UNION SELECT f.id FROM folders f JOIN tree t ON f.parent_id = t.id)
+      SELECT COUNT(DISTINCT df.document_id) AS n FROM doc_folders df
+        JOIN documents d ON d.id = df.document_id AND d.trashed = 0
+      WHERE df.folder_id IN (SELECT id FROM tree)''', [folderId]).first['n'] as int;
+
   List<String> tags() => _db
       .select('''SELECT DISTINCT value FROM documents, json_each(documents.json,'\$.tags')
                  WHERE trashed=0 AND group_id IS NULL ORDER BY value COLLATE NOCASE''')

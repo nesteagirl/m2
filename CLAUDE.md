@@ -85,7 +85,7 @@ Sharing a PDF into M2 from another app.
 
 Side panel: hidden or shown by the slim tab halfway down the line between the panel and the papers, or a
 left swipe on the panel; remembered on the tablet. Upright tablet: the panel takes 40 % of the width. Folders
-show how many papers they hold (not counting subfolders).
+show how many papers they hold, including all subfolders (each paper counted once).
 
 Paper list swipes: right = read/unread (a long swipe does it at once); left = Archive (files it in the
 Archive folder and takes it out of the folder being viewed; the first time it uses a top-level folder named

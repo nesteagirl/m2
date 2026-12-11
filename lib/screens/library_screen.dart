@@ -445,7 +445,7 @@ class _Sidebar extends StatelessWidget {
           'folder:${f['id']}',
           f['offline'] == 1 ? Icons.folder_special : Icons.folder_outlined,
           f['name'] as String,
-          count: db.count('folder:${f['id']}'),
+          count: db.folderTreeCount(f['id'] as String),
           indent: indent,
         ),
         ...tree(f['id'] as String, indent + 16),
