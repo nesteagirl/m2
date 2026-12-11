@@ -64,7 +64,12 @@ class _MendeleyWebSignInState extends State<_MendeleyWebSignIn> {
     super.initState();
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(NavigationDelegate(onNavigationRequest: (req) {
+      ..setNavigationDelegate(NavigationDelegate(
+          onPageStarted: (u) => debugPrint('M2 sign-in page started: ${Uri.parse(u).host}${Uri.parse(u).path}'),
+          onPageFinished: (u) => debugPrint('M2 sign-in page loaded: ${Uri.parse(u).host}${Uri.parse(u).path}'),
+          onWebResourceError: (e) => debugPrint('M2 sign-in page error: ${e.errorCode} ${e.description}'),
+          onHttpError: (e) => debugPrint('M2 sign-in http error: ${e.response?.statusCode}'),
+          onNavigationRequest: (req) {
         if (req.url.startsWith(Config.redirectUri)) {
           _finish(Uri.parse(req.url));
           return NavigationDecision.prevent;
