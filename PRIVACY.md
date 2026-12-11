@@ -28,7 +28,7 @@ M2 is a tool for academic reading and is not directed at children.
 
 ## Contact
 
-Questions about this policy: [contact email]
+Questions about this policy: nesteaboy@hotmail.com
 
 ---
 
@@ -38,7 +38,7 @@ M2 Reader（"M2"）是用于离线阅读您自己的 Mendeley 文献库的应用
 
 **M2 不收集任何数据。** 开发者没有服务器、不做分析、不投放广告、不跟踪用户，也从不接收您的数据。您的文献、PDF、高亮、笔记和设置只保存在您的设备上。M2 只在您使用相关功能时，直接从您的设备连接以下服务：Mendeley（同步您自己的文献库）、Scopus/ScienceDirect（仅在您输入自己的 Scopus 密钥后检索或添加文献时）、Unpaywall（添加文献时查找免费合法的 PDF，只发送文献的 DOI）。"朗读"使用设备自带的语音引擎，文字不会被发送。登录信息和 Scopus 密钥保存在设备的安全存储中；退出登录会删除 M2 在设备上保存的全部内容。
 
-联系方式：[contact email]
+联系方式：nesteaboy@hotmail.com
 
 # M2 Reader 隱私權政策（繁體中文）
 
@@ -46,4 +46,4 @@ M2 Reader（「M2」）是用於離線閱讀您自己的 Mendeley 文獻庫的�
 
 **M2 不收集任何資料。** 開發者沒有伺服器、不做分析、不投放廣告、不追蹤使用者，也從不接收您的資料。您的文獻、PDF、醒目提示、筆記和設定只保存在您的裝置上。M2 只在您使用相關功能時，直接從您的裝置連線以下服務：Mendeley（同步您自己的文獻庫）、Scopus/ScienceDirect（僅在您輸入自己的 Scopus 金鑰後檢索或新增文獻時）、Unpaywall（新增文獻時尋找免費合法的 PDF，只傳送文獻的 DOI）。「朗讀」使用裝置內建的語音引擎，文字不會被傳送。登入資訊和 Scopus 金鑰保存在裝置的安全儲存空間中；登出會刪除 M2 在裝置上保存的全部內容。
 
-聯絡方式：[contact email]
+聯絡方式：nesteaboy@hotmail.com
