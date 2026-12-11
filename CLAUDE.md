@@ -55,7 +55,7 @@ $appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
 & $appstore publish .\build\app\outputs\flutter-apk\app-release.apk -Changelog "What changed"
 ```
 
-Package `com.agalica.m2`; 1.0.0 to 1.0.14 published 12/11/2026 (admins only until Brian picks who has it).
+Package `com.agalica.m2`; 1.0.0 to 1.0.15 published 12/11/2026 (admins only until Brian picks who has it).
 
 Group libraries: tested 12/11/2026 with integration_test/group_test.dart against a private test group
 ("M2 TEST group - safe to delete", deleted afterwards: recreate it with one paper and PDF to rerun); adding a paper while a group is shown puts it in that group.
@@ -119,3 +119,5 @@ Sync button: green cloud with a tick when everything is synced.
 
 Scopus key window: optional InstToken; 'Save and check' tests what the key may do (full = abstracts via COMPLETE view, basic, refused, offline), remembered on the tablet; searches use the COMPLETE view (with abstracts) only when allowed.
 iPad (App Store Connect name "M2 Reader", bundle com.agalica.m2, iPad only): on the MacBook (brian@10.188.10.33) run ~/Desktop/release-ipad-m2.sh, which works over SSH with nothing from Brian. It builds with ENABLE_SELF_UPDATE=false, signs with the "Apple Development: Created via API" certificate (expires 12/11/2027) kept in its own keychain (m2-build, password in ~/Desktop/Development/Keys/m2-build), and Apple signs for distribution and uploads using the Admin API key "M2 builds" (XSVXNDV3BT; .p8 in Dropbox\Development\Keys). Git on the Mac cannot reach GitHub over SSH: send code with a git bundle from this PC. Raise the build number in pubspec.yaml before each upload. Xcode 27 is needed for uploads from April 2027. First TestFlight build: 1.0.14 (15), 12/11/2026.
+
+Layout: the details column shows beside the list only on a sideways tablet and only if the list keeps 300 points; upright (and large iPads upright) details open on their own page.
