@@ -18,14 +18,17 @@ class UpdateInfo {
 }
 
 class UpdateService {
-  static const _store = 'https://apps.agalica.com';
+  /// Off in the iPad/iPhone build (--dart-define=ENABLE_SELF_UPDATE=false): Apple forbids apps that
+  /// download updates themselves, so the store's address must not even be in that build.
+  static const _enabled = bool.fromEnvironment('ENABLE_SELF_UPDATE', defaultValue: true);
+  static const _store = _enabled ? 'https://apps.agalica.com' : '';
   static const _package = 'com.agalica.m2';
   static const _channel = MethodChannel('com.agalica.m2/installer');
   static const _headers = {'User-Agent': 'M2 (Android)'};
 
   /// A newer published version, or null (also when offline or the store can't be reached).
   static Future<UpdateInfo?> check() async {
-    if (!Platform.isAndroid) return null;
+    if (!_enabled || !Platform.isAndroid) return null;
     try {
       final current = int.tryParse((await PackageInfo.fromPlatform()).buildNumber) ?? 0;
       final r = await http
