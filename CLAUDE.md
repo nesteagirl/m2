@@ -55,7 +55,7 @@ $appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
 & $appstore publish .\build\app\outputs\flutter-apk\app-release.apk -Changelog "What changed"
 ```
 
-Package `com.agalica.m2`; 1.0.0 to 1.0.13 published 12/11/2026 (admins only until Brian picks who has it).
+Package `com.agalica.m2`; 1.0.0 to 1.0.14 published 12/11/2026 (admins only until Brian picks who has it).
 
 Group libraries: tested 12/11/2026 with integration_test/group_test.dart against a private test group
 ("M2 TEST group - safe to delete", deleted afterwards: recreate it with one paper and PDF to rerun); adding a paper while a group is shown puts it in that group.
@@ -109,10 +109,13 @@ asking). Archive is not offered in group or Trash views. Tested with integration
 Whole library offline by default (every PDF downloaded); untick "Whole library" on the Offline reading screen to pick folders instead.
 Unread papers: heavy title; read titles are plain and grey (no dot, Brian 12/11/2026).
 
-Listen (paper details → Listen → Abstract / Whole article): the tablet's own speech engine reads it aloud (Google's on Android, chosen when installed; Apple's on iOS). Nothing is sent anywhere, so it works offline once the voices are on the tablet; whole articles need the PDF on the tablet, and the reference list is skipped. Remembers where it stopped per paper; speed 0.75-2x. Chinese text gets a Chinese voice. Tested with integration_test/listen_test.dart.
+Listen: the Listen button on paper details reads the abstract; the Listen button in the reader reads the whole article: the tablet's own speech engine reads it aloud (Google's on Android, chosen when installed; Apple's on iOS). Nothing is sent anywhere, so it works offline once the voices are on the tablet; whole articles need the PDF on the tablet, and the reference list is skipped. Remembers where it stopped per paper; speed 0.75-2x. Chinese text gets a Chinese voice. Tested with integration_test/listen_test.dart.
 
 Abstract on the details page has its own A−/A+ buttons (80-240 %, kept on the tablet), on top of the app text size. Tested with integration_test/abstract_test.dart.
 
 App icon: Dropbox\Development\Icons\Mendeley_Reader_Icons (Android res and iOS AppIcon.appiconset copied in).
 
 Sync button: green cloud with a tick when everything is synced.
+
+Scopus key window: optional InstToken; 'Save and check' tests what the key may do (full = abstracts via COMPLETE view, basic, refused, offline), remembered on the tablet; searches use the COMPLETE view (with abstracts) only when allowed.
+iPad: see ~/Desktop/release-ipad-m2.sh on the MacBook (run in Terminal there; builds with ENABLE_SELF_UPDATE=false and uploads to TestFlight). The Mendeley app ID/key for it are in ~/Desktop/Development/Keys on the Mac.

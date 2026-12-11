@@ -434,59 +434,105 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
 Future<void> showScopusKeyDialog(BuildContext context) async {
   final t = Strings.of(context);
   final current = await Scopus.instance.key();
+  final token = await Scopus.instance.instToken();
   if (!context.mounted) return;
   final ctl = TextEditingController(text: current ?? '');
+  final tokCtl = TextEditingController(text: token ?? '');
   var hidden = true;
+  var checking = false;
+  String? access = current == null ? null : Db.instance.meta('scopus_access');
   await showDialog(
     context: context,
     builder: (c) => StatefulBuilder(
-      builder: (c, set) => AlertDialog(
-        title: Text(t['scopus.keyTitle']),
-        scrollable: true,
-        content: SizedBox(
-          width: 480,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(t['scopus.keyHelp']),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctl,
-                obscureText: hidden,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: t['scopus.keyTitle'],
-                  suffixIcon: IconButton(
-                    icon: Icon(hidden ? Icons.visibility : Icons.visibility_off),
-                    onPressed: () => set(() => hidden = !hidden),
-                  ),
-                ),
+      builder: (c, set) {
+        InputDecoration deco(String label) => InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: label,
+              suffixIcon: IconButton(
+                icon: Icon(hidden ? Icons.visibility : Icons.visibility_off),
+                onPressed: () => set(() => hidden = !hidden),
               ),
-            ],
-          ),
-        ),
-        actions: [
-          if (current != null)
-            TextButton(
-              onPressed: () async {
-                await Scopus.instance.setKey(null);
-                if (c.mounted) Navigator.pop(c);
-              },
-              child: Text(t['scopus.removeKey']),
+            );
+        return AlertDialog(
+          title: Text(t['scopus.keyTitle']),
+          scrollable: true,
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t['scopus.keyHelp']),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('scopus-key'),
+                  controller: ctl,
+                  obscureText: hidden,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: deco(t['scopus.keyTitle']),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('scopus-token'),
+                  controller: tokCtl,
+                  obscureText: hidden,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: deco(t['scopus.tokenLabel']),
+                ),
+                const SizedBox(height: 4),
+                Text(t['scopus.tokenHelp'], style: Theme.of(c).textTheme.bodySmall),
+                if (access != null) ...[
+                  const SizedBox(height: 16),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(
+                      access == 'full' ? Icons.verified : access == 'basic' ? Icons.check_circle_outline : Icons.error_outline,
+                      color: access == 'full'
+                          ? const Color(0xFF2E9B4F)
+                          : access == 'basic'
+                              ? Theme.of(c).colorScheme.primary
+                              : Theme.of(c).colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(t['scopus.access.$access'], key: const Key('scopus-access'))),
+                  ]),
+                ],
+              ],
             ),
-          TextButton(onPressed: () => Navigator.pop(c), child: Text(t['common.cancel'])),
-          FilledButton(
-            onPressed: () async {
-              await Scopus.instance.setKey(ctl.text);
-              if (c.mounted) Navigator.pop(c);
-            },
-            child: Text(t['common.save']),
           ),
-        ],
-      ),
+          actions: [
+            if (current != null)
+              TextButton(
+                onPressed: checking
+                    ? null
+                    : () async {
+                        await Scopus.instance.setKey(null);
+                        await Scopus.instance.setInstToken(null);
+                        Db.instance.setMeta('scopus_access', null);
+                        if (c.mounted) Navigator.pop(c);
+                      },
+                child: Text(t['scopus.removeKey']),
+              ),
+            TextButton(onPressed: checking ? null : () => Navigator.pop(c), child: Text(t['common.close'])),
+            FilledButton(
+              onPressed: checking
+                  ? null
+                  : () async {
+                      set(() => checking = true);
+                      await Scopus.instance.setKey(ctl.text);
+                      await Scopus.instance.setInstToken(tokCtl.text);
+                      final a = ctl.text.trim().isEmpty ? null : await Scopus.instance.checkAccess();
+                      if (c.mounted) set(() {
+                        checking = false;
+                        access = a;
+                      });
+                    },
+              child: Text(checking ? t['scopus.checking'] : t['scopus.saveCheck']),
+            ),
+          ],
+        );
+      },
     ),
   );
 }

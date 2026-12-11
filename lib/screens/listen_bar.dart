@@ -3,31 +3,36 @@ import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
 import '../services/speaker.dart';
 
-/// "Listen" button: read the abstract or the whole article aloud.
+/// "Listen" button on a paper's details: reads the abstract aloud.
 class ListenButton extends StatelessWidget {
-  const ListenButton({super.key, required this.docId, required this.hasAbstract, required this.hasPdf});
+  const ListenButton({super.key, required this.docId});
   final String docId;
-  final bool hasAbstract, hasPdf;
 
   @override
   Widget build(BuildContext context) {
     final t = Strings.of(context);
-    if (!hasAbstract && !hasPdf) return const SizedBox();
-    return PopupMenuButton<ListenWhat>(
+    return OutlinedButton.icon(
       key: const Key('listen'),
-      tooltip: t['listen.title'],
-      onSelected: (w) => Speaker.instance.play(docId, w, uiLang: t.lang),
-      itemBuilder: (_) => [
-        if (hasAbstract) PopupMenuItem(value: ListenWhat.abstract, child: Text(t['listen.abstract'])),
-        if (hasPdf) PopupMenuItem(value: ListenWhat.article, child: Text(t['listen.article'])),
-      ],
-      child: IgnorePointer(
-        child: OutlinedButton.icon(
-          onPressed: () {},
-          icon: const Icon(Icons.headphones),
-          label: Text(t['listen.title']),
-        ),
-      ),
+      onPressed: () => Speaker.instance.play(docId, ListenWhat.abstract, uiLang: t.lang),
+      icon: const Icon(Icons.headphones),
+      label: Text(t['listen.title']),
+    );
+  }
+}
+
+/// "Listen" button in the reader: reads the whole article aloud (from where it last stopped).
+class ListenArticleButton extends StatelessWidget {
+  const ListenArticleButton({super.key, required this.docId});
+  final String docId;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Strings.of(context);
+    return TextButton.icon(
+      key: const Key('listen-article'),
+      onPressed: () => Speaker.instance.play(docId, ListenWhat.article, uiLang: t.lang),
+      icon: const Icon(Icons.headphones),
+      label: Text(t['listen.title']),
     );
   }
 }

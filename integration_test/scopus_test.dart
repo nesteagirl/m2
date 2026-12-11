@@ -55,8 +55,14 @@ void main() {
     step('Menu → Scopus key');
     await tap(t, find.byType(PopupMenuButton<String>).last);
     await tap(t, find.text('Scopus key'));
-    await t.enterText(inDialog(find.byType(TextField)), scopusKey);
-    await tap(t, inDialog(find.text('Save')));
+    await t.enterText(find.byKey(const Key('scopus-key')), scopusKey);
+    await tap(t, inDialog(find.text('Save and check')));
+    await waitFor(t, find.byKey(const Key('scopus-access')), seconds: 40);
+    step('  ${t.widget<Text>(find.byKey(const Key('scopus-access'))).data}');
+    expect(find.textContaining('Basic access'), findsOneWidget);
+    debugPrint('M2TEST SHOT scopuskey');
+    await pumpFor(t, 3000);
+    await tap(t, inDialog(find.text('Close')));
     expect(await Scopus.instance.key(), scopusKey);
 
     step('Plain search');

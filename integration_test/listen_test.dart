@@ -42,8 +42,9 @@ void main() {
     await Library.instance.importPdf(pdf, title: title);
     await syncNow(t);
     await tap(t, find.text(title).first);
-    await tap(t, find.byKey(const Key('listen')));
-    await tap(t, find.text('Whole article').last);
+    expect(find.byKey(const Key('listen')), findsNothing, reason: 'no abstract, so no Listen on the details page');
+    await tap(t, find.text('Read'), 300);
+    await tap(t, find.byKey(const Key('listen-article')));
     await waitFor(t, find.byKey(const Key('listen-play')));
     final s = Speaker.instance;
     step('  parts ${s.parts.length}, problem ${s.problem}, playing ${s.playing}: "${s.parts.firstOrNull}"');

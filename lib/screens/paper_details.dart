@@ -134,12 +134,8 @@ class _PaperDetailsState extends State<PaperDetails> {
                     : const Icon(Icons.menu_book),
                 label: Text(_opening ? t['paper.downloading'] : t['paper.read']),
               ),
-            if (!trashed)
-              ListenButton(
-                docId: widget.docId,
-                hasAbstract: (d['abstract'] as String?)?.trim().isNotEmpty == true,
-                hasPdf: files.any((f) => f['local_path'] != null),
-              ),
+            if (!trashed && (d['abstract'] as String?)?.trim().isNotEmpty == true)
+              ListenButton(docId: widget.docId),
             if (!trashed) ...[
               IconButton.outlined(
                 tooltip: d['starred'] == true ? t['paper.unstar'] : t['paper.star'],

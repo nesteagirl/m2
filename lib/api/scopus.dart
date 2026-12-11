@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../data/db.dart';
 import 'scopus_filters.dart';
 
 class ScopusError implements Exception {
@@ -18,6 +19,7 @@ class Scopus {
   static final instance = Scopus._();
   static const _storage = FlutterSecureStorage();
   static const _keyName = 'scopus_key';
+  static const _tokenName = 'scopus_insttoken';
 
   String? _key;
   bool _loaded = false;
@@ -36,6 +38,45 @@ class Scopus {
     _key == null ? await _storage.delete(key: _keyName) : await _storage.write(key: _keyName, value: _key);
   }
 
+  /// An institution token (InstToken) the person's university may give them; optional.
+  Future<String?> instToken() => _storage.read(key: _tokenName);
+
+  Future<void> setInstToken(String? v) async {
+    v = v?.trim();
+    (v == null || v.isEmpty) ? await _storage.delete(key: _tokenName) : await _storage.write(key: _tokenName, value: v);
+  }
+
+  Future<Map<String, String>> _headers(String key) async => {
+        'X-ELS-APIKey': key,
+        'X-ELS-Insttoken': ?await instToken(),
+        'Accept': 'application/json',
+        'User-Agent': Config.userAgent,
+      };
+
+  /// What the key may do: 'full' (abstracts and filter counts, through an institution), 'basic'
+  /// (titles, authors, journals, citation counts), 'refused' (key not accepted) or 'offline'.
+  /// Remembered on the tablet, so searches ask for abstracts only when allowed.
+  Future<String> checkAccess() async {
+    final k = await key();
+    if (k == null) return 'refused';
+    Future<int> probe(String view) async {
+      final uri = Uri.https('api.elsevier.com', '/content/search/scopus', {'query': 'TITLE(review)', 'count': '1', 'view': view});
+      return (await http.get(uri, headers: await _headers(k)).timeout(const Duration(seconds: 20))).statusCode;
+    }
+
+    String result;
+    try {
+      final basic = await probe('STANDARD');
+      result = basic != 200 ? 'refused' : (await probe('COMPLETE')) == 200 ? 'full' : 'basic';
+    } catch (_) {
+      return 'offline';
+    }
+    Db.instance.setMeta('scopus_access', result);
+    return result;
+  }
+
+  bool get fullAccess => Db.instance.meta('scopus_access') == 'full';
+
   Future<({List<Map<String, dynamic>> results, int total})> search(String text, ScopusFilters filters,
       {int start = 0}) async {
     final k = await key();
@@ -44,11 +85,11 @@ class Scopus {
       'query': filters.query(text),
       'count': '25',
       'start': '$start',
-      'view': 'STANDARD',
+      'view': fullAccess ? 'COMPLETE' : 'STANDARD',
       if (filters.sort != 'relevancy') 'sort': filters.sort,
     });
     final r = await http
-        .get(uri, headers: {'X-ELS-APIKey': k, 'Accept': 'application/json', 'User-Agent': Config.userAgent})
+        .get(uri, headers: await _headers(k))
         .timeout(const Duration(seconds: 30));
     if (r.statusCode != 200) throw ScopusError(r.statusCode);
     final sr = (jsonDecode(r.body) as Map)['search-results'] as Map;
@@ -82,6 +123,7 @@ class Scopus {
       'volume': e['prism:volume'],
       'issue': e['prism:issueIdentifier'],
       'pages': e['prism:pageRange'],
+      'abstract': e['dc:description'],
       'identifiers': {
         'doi': ?e['prism:doi'],
         'issn': ?e['prism:issn'],

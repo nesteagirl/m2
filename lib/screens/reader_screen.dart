@@ -374,6 +374,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               )
             : Text(doc?['title'] as String? ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          if (!_searching) ListenArticleButton(docId: widget.docId),
           if (_searching) ...[
             if (_searcher.isSearching)
               const Padding(
