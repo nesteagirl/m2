@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../api/auth.dart';
@@ -66,7 +67,15 @@ class _MendeleyWebSignInState extends State<_MendeleyWebSignIn> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
           onPageStarted: (u) => debugPrint('M2 sign-in page started: ${Uri.parse(u).host}${Uri.parse(u).path}'),
-          onPageFinished: (u) => debugPrint('M2 sign-in page loaded: ${Uri.parse(u).host}${Uri.parse(u).path}'),
+          onPageFinished: (u) async {
+            debugPrint('M2 sign-in page loaded: ${Uri.parse(u).host}${Uri.parse(u).path}');
+            if (!kReleaseMode) {
+              await Future<void>.delayed(const Duration(seconds: 4));
+              final text = await _web.runJavaScriptReturningResult(
+                  "(document.title + ' | ' + (document.body ? document.body.innerText : '')).substring(0, 300)");
+              debugPrint('M2 sign-in page shows: $text');
+            }
+          },
           onWebResourceError: (e) => debugPrint('M2 sign-in page error: ${e.errorCode} ${e.description}'),
           onHttpError: (e) => debugPrint('M2 sign-in http error: ${e.response?.statusCode}'),
           onNavigationRequest: (req) {
