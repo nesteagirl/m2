@@ -28,7 +28,7 @@ why each point is handled the way it is. Text in **boxes** is meant to be pasted
 - **Price:** Free, no in-app purchases
 - **Privacy policy URL:** `https://github.com/nesteagirl/m2/blob/main/PRIVACY.md`
 - **Support URL:** `https://github.com/nesteagirl/m2/issues` (or a page of your own)
-- **Copyright:** `2026 Pacific Licensing Studio Private Limited`
+- **Copyright:** `2026 Brian Lee`
 
 ## 3. Description (English, Simplified Chinese, Traditional Chinese)
 
@@ -68,7 +68,7 @@ why each point is handled the way it is. Text in **boxes** is meant to be pasted
 >
 > M2 Reader is an independent app. It is not affiliated with or endorsed by Elsevier, Mendeley or Scopus.
 
-**Keywords (100):** `research,papers,PDF,reader,offline,annotate,highlight,notes,academic,thesis,literature,Scopus,citation`
+**Keywords (100):** `research,PDF,reader,offline,annotate,highlight,notes,academic,thesis,literature,Scopus,citation` (95 characters)
 
 ### 简体中文
 
