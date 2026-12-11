@@ -409,7 +409,12 @@ class _SyncButton extends StatelessWidget {
       },
       icon: icon == null
           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-          : Badge(isLabelVisible: pending > 0, label: Text('$pending'), child: Icon(icon)),
+          : Badge(
+              isLabelVisible: pending > 0,
+              label: Text('$pending'),
+              // Green when everything is synced.
+              child: Icon(icon, color: icon == Icons.cloud_done ? const Color(0xFF2E9B4F) : null),
+            ),
     );
   }
 }

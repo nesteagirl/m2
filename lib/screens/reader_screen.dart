@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-import '../services/text_size.dart';
 import '../data/db.dart';
 import '../data/library.dart';
 import '../data/page_geometry.dart';
@@ -525,19 +524,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 pagePaintCallbacks: [_paintHighlights, _searcher.pageTextMatchPaintCallback],
                 pageOverlaysBuilder: _noteOverlays,
                 textSelectionParams: const PdfTextSelectionParams(enabled: true),
-                onViewerReady: (_, controller) async {
-                  _loadQuotes();
-                  // Open at the chosen article page size, top left of the first page.
-                  final z = PageZoom.instance.value;
-                  if (z > 1.0) {
-                    await controller.setZoom(
-                      controller.centerPosition,
-                      controller.currentZoom * z,
-                      duration: Duration.zero,
-                    );
-                    await controller.goToPage(pageNumber: 1, anchor: PdfPageAnchor.topLeft, duration: Duration.zero);
-                  }
-                },
+                onViewerReady: (_, _) => _loadQuotes(),
                 customizeContextMenuItems: (params, items) {
                   if (params.contextMenuFor != PdfViewerPart.selectedText) return;
                   items.insertAll(0, [

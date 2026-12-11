@@ -55,7 +55,7 @@ $appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
 & $appstore publish .\build\app\outputs\flutter-apk\app-release.apk -Changelog "What changed"
 ```
 
-Package `com.agalica.m2`; 1.0.0 to 1.0.12 published 12/11/2026 (admins only until Brian picks who has it).
+Package `com.agalica.m2`; 1.0.0 to 1.0.13 published 12/11/2026 (admins only until Brian picks who has it).
 
 Group libraries: tested 12/11/2026 with integration_test/group_test.dart against a private test group
 ("M2 TEST group - safe to delete", deleted afterwards: recreate it with one paper and PDF to rerun); adding a paper while a group is shown puts it in that group.
@@ -65,7 +65,7 @@ Group libraries: tested 12/11/2026 with integration_test/group_test.dart against
 - From 1.0.3, M2 checks the Agalica App Store each time it opens or comes to the front (no sign-in),
   downloads a newer version, checks its fingerprint and opens Android's installer (Android always asks
   to confirm; the first time it also asks to allow installs from M2). Offline it does nothing.
-- Text size (menu): two sliders, kept on the tablet. Paper list and screens: 80-160 % on top of the tablet's own setting. Article pages: PDFs open 100-200 % of page width, top left of page 1 (PDF text cannot reflow, so this is a zoom). Tested with integration_test/text_size_test.dart.
+- Text size (menu): one slider for the paper list and screens, 80-160 % on top of the tablet's own setting, kept on the tablet. PDFs are zoomed with two fingers (the article-page zoom setting was removed at Brian's request).
 
 ## Scopus search
 
@@ -114,3 +114,5 @@ Listen (paper details → Listen → Abstract / Whole article): the tablet's own
 Abstract on the details page has its own A−/A+ buttons (80-240 %, kept on the tablet), on top of the app text size. Tested with integration_test/abstract_test.dart.
 
 App icon: Dropbox\Development\Icons\Mendeley_Reader_Icons (Android res and iOS AppIcon.appiconset copied in).
+
+Sync button: green cloud with a tick when everything is synced.
