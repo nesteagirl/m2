@@ -75,6 +75,20 @@ class Scopus {
     return result;
   }
 
+  /// The article's full-text PDF from Elsevier (ScienceDirect), if this key (and institution token)
+  /// is entitled to it. Elsevier answers non-entitled requests with only the first page; the caller
+  /// checks the page count.
+  Future<List<int>?> fullTextPdf(String doi) async {
+    final k = await key();
+    if (k == null) return null;
+    final uri = Uri.parse('https://api.elsevier.com/content/article/doi/${Uri.encodeComponent(doi)}');
+    final r = await http
+        .get(uri, headers: {...await _headers(k), 'Accept': 'application/pdf'})
+        .timeout(const Duration(seconds: 60));
+    if (r.statusCode != 200 || r.bodyBytes.length < 4) return null;
+    return String.fromCharCodes(r.bodyBytes.take(4)) == '%PDF' ? r.bodyBytes : null;
+  }
+
   bool get fullAccess => Db.instance.meta('scopus_access') == 'full';
 
   Future<({List<Map<String, dynamic>> results, int total})> search(String text, ScopusFilters filters,

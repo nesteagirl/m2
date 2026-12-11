@@ -10,6 +10,7 @@ import '../api/scopus_filters.dart';
 import '../data/db.dart';
 import '../data/library.dart';
 import '../data/sync.dart';
+import '../services/pdf_finder.dart';
 import '../l10n/strings.dart';
 import 'scopus_filters_sheet.dart';
 
@@ -122,8 +123,9 @@ class _DoiDialogState extends State<_DoiDialog> {
 
   void _add({required bool lookupLater}) {
     final t = Strings.of(context);
+    final String id;
     if (lookupLater) {
-      Library.instance.addDocument(
+      id = Library.instance.addDocument(
         {
           'title': _doi,
           'identifiers': {'doi': _doi},
@@ -133,11 +135,13 @@ class _DoiDialogState extends State<_DoiDialog> {
         lookupDoi: _doi,
       );
     } else {
-      Library.instance.addDocument(_found!, folderId: widget.folderId, groupId: widget.groupId);
+      id = Library.instance.addDocument(_found!, folderId: widget.folderId, groupId: widget.groupId);
     }
+    final page = Navigator.of(context).context;
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t['add.added'])));
     Sync.instance.run();
+    findPdfFor(page, id, _doi);
   }
 
   @override
@@ -295,7 +299,7 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
     final r = _results![i];
     final doi = (r['identifiers'] as Map?)?['doi'] as String?;
     // From Scopus only the first author is known: with a DOI, Mendeley fills in the full details.
-    Library.instance.addDocument(
+    final id = Library.instance.addDocument(
       r,
       folderId: widget.folderId,
       groupId: widget.groupId,
@@ -306,6 +310,7 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
       if (doi != null) _haveDois = {..._haveDois, doi.toLowerCase()};
     });
     Sync.instance.run();
+    if (doi != null) findPdfFor(context, id, doi);
   }
 
   @override
@@ -535,4 +540,15 @@ Future<void> showScopusKeyDialog(BuildContext context) async {
       },
     ),
   );
+}
+
+
+/// After adding a paper with a DOI: look for its PDF (Elsevier with the person's Scopus key, then a
+/// free legal copy) and say what was found.
+Future<void> findPdfFor(BuildContext context, String docId, String doi) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final t = Strings.of(context);
+  final source = await PdfFinder.attachFor(docId, doi);
+  messenger?.showSnackBar(SnackBar(content: Text(source == null ? t['pdf.none'] : t['pdf.found.$source'])));
+  if (source != null) Sync.instance.run();
 }

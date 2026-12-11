@@ -108,14 +108,19 @@ class Library {
     final name = p.basename(source.path);
     final id = addDocument({'title': title ?? p.basenameWithoutExtension(name), 'type': 'journal'},
         folderId: folderId, groupId: groupId, lookupDoi: doi);
+    await attachPdf(id, source, name);
+    return id;
+  }
+
+  /// Attaches a PDF to a paper: kept on the tablet at once, uploaded to Mendeley at the next sync.
+  Future<void> attachPdf(String docId, File source, String name) async {
     final fileId = Db.localId();
     final target = File(p.join(_db.pdfDir.path, '$fileId.pdf'));
     await source.copy(target.path);
-    _db.upsertFile({'id': fileId, 'document_id': id, 'file_name': name, 'filehash': null, 'size': await target.length()});
+    _db.upsertFile({'id': fileId, 'document_id': docId, 'file_name': name, 'filehash': null, 'size': await target.length()});
     _db.setFilePath(fileId, target.path);
-    _db.queue('file_upload', fileId, {'document_id': id, 'file_name': name});
+    _db.queue('file_upload', fileId, {'document_id': docId, 'file_name': name});
     _db.changed();
-    return id;
   }
 
   // ---------- folders ----------

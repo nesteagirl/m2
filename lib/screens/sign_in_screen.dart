@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../api/auth.dart';
@@ -58,6 +57,7 @@ class _MendeleyWebSignIn extends StatefulWidget {
 class _MendeleyWebSignInState extends State<_MendeleyWebSignIn> {
   late final WebViewController _web;
   bool _finishing = false;
+  double _progress = 0;
   String? _error;
 
   @override
@@ -66,20 +66,11 @@ class _MendeleyWebSignInState extends State<_MendeleyWebSignIn> {
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
-          onPageStarted: (u) => debugPrint('M2 sign-in page started: ${Uri.parse(u).host}${Uri.parse(u).path}'),
-          onPageFinished: (u) async {
-            debugPrint('M2 sign-in page loaded: ${Uri.parse(u).host}${Uri.parse(u).path}');
-            if (!kReleaseMode) {
-              for (var i = 1; i <= 6; i++) {
-                await Future<void>.delayed(const Duration(seconds: 5));
-                final text = await _web.runJavaScriptReturningResult(
-                    "(document.title + ' | ' + (document.body ? document.body.innerText : '')).replace(/\\s+/g,' ').substring(0, 200)");
-                debugPrint('M2 sign-in page shows after ${i * 5}s: $text');
-              }
-            }
+          // A slow connection shows a loading bar, never a blank page.
+          onProgress: (p) {
+            if (mounted) setState(() => _progress = p / 100);
           },
-          onWebResourceError: (e) => debugPrint('M2 sign-in page error: ${e.errorCode} ${e.description}'),
-          onHttpError: (e) => debugPrint('M2 sign-in http error: ${e.response?.statusCode}'),
+          onWebResourceError: (e) => debugPrint('sign-in page error: ${e.errorCode} ${e.description}'),
           onNavigationRequest: (req) {
         if (req.url.startsWith(Config.redirectUri)) {
           _finish(Uri.parse(req.url));
@@ -125,7 +116,10 @@ class _MendeleyWebSignInState extends State<_MendeleyWebSignIn> {
                   const SizedBox(height: 16),
                   Text(t['signin.finishing']),
                 ]))
-              : WebViewWidget(controller: _web),
+              : Stack(children: [
+                  WebViewWidget(controller: _web),
+                  if (_progress < 1) LinearProgressIndicator(value: _progress == 0 ? null : _progress),
+                ]),
     );
   }
 }
