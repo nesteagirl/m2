@@ -4,11 +4,13 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../api/auth.dart';
 import '../config.dart';
 import '../l10n/strings.dart';
+import '../services/demo.dart';
 
 /// First screen: explains M2 and signs in with the person's own Mendeley account.
 class SignInScreen extends StatelessWidget {
-  const SignInScreen({super.key, required this.onSignedIn});
+  const SignInScreen({super.key, required this.onSignedIn, required this.onDemo});
   final VoidCallback onSignedIn;
+  final VoidCallback onDemo;
 
   Future<void> _signIn(BuildContext context) async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const _MendeleyWebSignIn()));
@@ -40,6 +42,18 @@ class SignInScreen extends StatelessWidget {
                   icon: const Icon(Icons.login),
                   label: Text(t['signin.button']),
                 ),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                key: const Key('try-demo'),
+                onPressed: () async {
+                  await Demo.start(folderName: t['demo.folder'], note: t['demo.note']);
+                  onDemo();
+                },
+                icon: const Icon(Icons.auto_stories_outlined),
+                label: Text(t['demo.try']),
+              ),
+              const SizedBox(height: 6),
+              Text(t['demo.explain'], style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             ]),
           ),
         ),

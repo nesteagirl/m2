@@ -352,6 +352,7 @@ class Db extends ChangeNotifier {
   static String localId() => 'local-${_uuid.v4()}';
 
   void queue(String kind, String target, Map<String, dynamic> payload) {
+    if (meta('demo') == '1') return; // the sample library is never sent anywhere
     _db.execute('INSERT INTO outbox(kind,target,payload,created) VALUES(?,?,?,?)',
         [kind, target, jsonEncode(payload), DateTime.now().toUtc().toIso8601String()]);
   }

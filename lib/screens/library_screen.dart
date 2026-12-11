@@ -7,6 +7,7 @@ import '../data/library.dart';
 import '../data/sync.dart';
 import '../l10n/strings.dart';
 import '../services/appearance.dart';
+import '../services/demo.dart';
 import '../services/text_size.dart';
 import 'add_paper.dart';
 import 'offline_screen.dart';
@@ -77,8 +78,22 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final side = _sidebar ? 260 * _grow + 15 : 15;
     return size.width - side - 420 * _grow >= 300;
   }
+
   // Side panes grow a little with the chosen text size so names stay readable.
   double get _grow => (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.4);
+
+  /// Signs out (or leaves the sample library); everything on the tablet is cleared.
+  Future<void> _signOut() async {
+    final t = Strings.of(context);
+    if (!await confirm(context, t[Demo.active ? 'demo.leaveConfirm' : 'signout.confirm'])) return;
+    if (Demo.active) {
+      Demo.end();
+    } else {
+      await Auth.instance.signOut();
+      _db.wipe();
+    }
+    widget.onSignedOut();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -247,12 +262,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               } else if (v == 'scopus') {
                 showScopusKeyDialog(context);
               } else if (v == 'signout') {
-                final yes = await confirm(context, t['signout.confirm']);
-                if (yes) {
-                  await Auth.instance.signOut();
-                  _db.wipe();
-                  widget.onSignedOut();
-                }
+                await _signOut();
               }
             },
             itemBuilder: (_) => [
@@ -260,60 +270,90 @@ class _LibraryScreenState extends State<LibraryScreen> {
               PopupMenuItem(value: 'textSize', child: Text(t['menu.textSize'])),
               PopupMenuItem(value: 'display', child: Text(t['menu.display'])),
               PopupMenuItem(value: 'scopus', child: Text(t['menu.scopus'])),
-              PopupMenuItem(value: 'signout', child: Text(t['menu.signout'])),
+              PopupMenuItem(value: 'signout', child: Text(t[Demo.active ? 'demo.leave' : 'menu.signout'])),
             ],
           ),
         ],
       ),
-      body: Row(
+      body: Column(
         children: [
-          if (_sidebar) ...[
-            // A left swipe on the panel hides it; the panel button brings it back.
-            GestureDetector(
-              key: const Key('sidebar'),
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragEnd: (d) {
-                if ((d.primaryVelocity ?? 0) < -200) showSidebar(false);
-              },
-              child: SizedBox(
-                width: sideWidth,
-                child: _Sidebar(
-                  view: _view,
-                  onView: (v) {
-                    // Picking a library view goes back to searching the library.
-                    if (_source != 'library') _setSource('library');
-                    setState(() {
-                      _view = v;
-                      _selected = null;
-                    });
-                  },
+          if (Demo.active)
+            Material(
+              key: const Key('demo-banner'),
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_stories_outlined, color: Theme.of(context).colorScheme.onTertiaryContainer),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        t['demo.banner'],
+                        style: TextStyle(color: Theme.of(context).colorScheme.onTertiaryContainer),
+                      ),
+                    ),
+                    TextButton(onPressed: _signOut, child: Text(t['demo.leave'])),
+                  ],
                 ),
               ),
             ),
-          ],
-          panelHandle,
-          if (_source != 'library')
-            Expanded(
-              child: OnlineSearchPane(
-                key: _online,
-                scopus: _source == 'scopus',
-                folderId: _view.startsWith('folder:') ? _view.substring(7) : null,
-                groupId: _view.startsWith('group:') ? _view.substring(6) : null,
-              ),
-            )
-          else
-            Expanded(child: list),
-          if (_wide && _source == 'library') ...[
-            const VerticalDivider(width: 1),
-            SizedBox(
-              width: 420 * _grow,
-              child: _selected == null
-                  ? Center(
-                      child: Text(t['details.none'], style: TextStyle(color: Theme.of(context).colorScheme.outline)),
-                    )
-                  : PaperDetails(key: ValueKey(_selected), docId: _selected!),
+          Expanded(
+            child: Row(
+              children: [
+                if (_sidebar) ...[
+                  // A left swipe on the panel hides it; the panel button brings it back.
+                  GestureDetector(
+                    key: const Key('sidebar'),
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragEnd: (d) {
+                      if ((d.primaryVelocity ?? 0) < -200) showSidebar(false);
+                    },
+                    child: SizedBox(
+                      width: sideWidth,
+                      child: _Sidebar(
+                        view: _view,
+                        onView: (v) {
+                          // Picking a library view goes back to searching the library.
+                          if (_source != 'library') _setSource('library');
+                          setState(() {
+                            _view = v;
+                            _selected = null;
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+                panelHandle,
+                if (_source != 'library')
+                  Expanded(
+                    child: OnlineSearchPane(
+                      key: _online,
+                      scopus: _source == 'scopus',
+                      folderId: _view.startsWith('folder:') ? _view.substring(7) : null,
+                      groupId: _view.startsWith('group:') ? _view.substring(6) : null,
+                    ),
+                  )
+                else
+                  Expanded(child: list),
+                if (_wide && _source == 'library') ...[
+                  const VerticalDivider(width: 1),
+                  SizedBox(
+                    width: 420 * _grow,
+                    child: _selected == null
+                        ? Center(
+                            child: Text(
+                              t['details.none'],
+                              style: TextStyle(color: Theme.of(context).colorScheme.outline),
+                            ),
+                          )
+                        : PaperDetails(key: ValueKey(_selected), docId: _selected!),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -605,24 +645,27 @@ class _PaperList extends StatelessWidget {
                     ? null
                     : Tooltip(
                         message: (d['_offline'] as bool) ? t['pdf.onTablet'] : t['pdf.inMendeley'],
-                        child: Stack(clipBehavior: Clip.none, children: [
-                          Icon(
-                            (d['_offline'] as bool) ? Icons.picture_as_pdf : Icons.picture_as_pdf_outlined,
-                            size: 28,
-                            color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
-                          ),
-                          Positioned(
-                            right: -4,
-                            bottom: -4,
-                            child: Container(
-                              decoration: BoxDecoration(color: theme.colorScheme.surface, shape: BoxShape.circle),
-                              padding: const EdgeInsets.all(1),
-                              child: (d['_offline'] as bool)
-                                  ? const Icon(Icons.check_circle, size: 14, color: Color(0xFF2E9B4F))
-                                  : Icon(Icons.cloud, size: 14, color: theme.colorScheme.outline),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(
+                              (d['_offline'] as bool) ? Icons.picture_as_pdf : Icons.picture_as_pdf_outlined,
+                              size: 28,
+                              color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
                             ),
-                          ),
-                        ]),
+                            Positioned(
+                              right: -4,
+                              bottom: -4,
+                              child: Container(
+                                decoration: BoxDecoration(color: theme.colorScheme.surface, shape: BoxShape.circle),
+                                padding: const EdgeInsets.all(1),
+                                child: (d['_offline'] as bool)
+                                    ? const Icon(Icons.check_circle, size: 14, color: Color(0xFF2E9B4F))
+                                    : Icon(Icons.cloud, size: 14, color: theme.colorScheme.outline),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
               ),
               title: Text(

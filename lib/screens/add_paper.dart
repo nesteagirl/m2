@@ -10,6 +10,7 @@ import '../api/scopus_filters.dart';
 import '../data/db.dart';
 import '../data/library.dart';
 import '../data/sync.dart';
+import '../services/demo.dart';
 import '../services/pdf_finder.dart';
 import '../l10n/strings.dart';
 import 'scopus_filters_sheet.dart';
@@ -253,6 +254,10 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
       _error = null;
     });
     try {
+      if (!_scopus && Demo.active) {
+        setState(() => _error = t['demo.noCatalogue']);
+        return;
+      }
       if (_scopus) {
         if (await Scopus.instance.key() == null) {
           setState(() => _error = t['scopus.noKey']);

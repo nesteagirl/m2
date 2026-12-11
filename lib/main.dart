@@ -10,6 +10,7 @@ import 'l10n/strings.dart';
 import 'screens/library_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'services/appearance.dart';
+import 'services/demo.dart';
 import 'services/text_size.dart';
 import 'services/update_service.dart';
 
@@ -28,7 +29,7 @@ class M2App extends StatefulWidget {
 }
 
 class _M2AppState extends State<M2App> with WidgetsBindingObserver {
-  bool _signedIn = Auth.instance.isSignedIn;
+  bool _signedIn = Auth.instance.isSignedIn || Demo.active;
   final _nav = GlobalKey<NavigatorState>();
   bool _updating = false;
 
@@ -120,10 +121,16 @@ class _M2AppState extends State<M2App> with WidgetsBindingObserver {
       },
       home: _signedIn
           ? LibraryScreen(onSignedOut: () => setState(() => _signedIn = false))
-          : SignInScreen(onSignedIn: () {
-              setState(() => _signedIn = true);
-              Sync.instance.start();
-            }),
+          : SignInScreen(
+              onSignedIn: () {
+                setState(() => _signedIn = true);
+                Sync.instance.start();
+              },
+              onDemo: () {
+                setState(() => _signedIn = true);
+                Sync.instance.run(); // shows "all synced": the sample library has nothing to send
+              },
+            ),
       builder: (context, child) {
         final mq = MediaQuery.of(context);
         return MediaQuery(

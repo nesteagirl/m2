@@ -10,6 +10,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../api/auth.dart';
 import '../api/mendeley.dart';
+import '../services/demo.dart';
 import 'db.dart';
 
 enum SyncState { idle, syncing, offline, error, signedOut }
@@ -76,6 +77,7 @@ class Sync extends ChangeNotifier {
   }
 
   Future<void> _run() async {
+    if (Demo.active) return _set(SyncState.idle); // sample library: nothing to sync
     if (!Auth.instance.isSignedIn) return _set(SyncState.signedOut);
     _set(SyncState.syncing);
     try {

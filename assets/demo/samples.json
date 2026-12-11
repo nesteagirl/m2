@@ -1,0 +1,26 @@
+[
+ {
+  "file": "sample1.pdf",
+  "title": "Reading Research Papers Away from the Desk",
+  "authors": "A. Sample, B. Example",
+  "journal": "Sample Journal of Study Habits, 12(3), 2026",
+  "abstract": "This sample paper describes how researchers read and annotate academic articles while travelling. It is included in M2 so that the app can be tried without an account. Readers who can work offline report reading more papers per trip and keeping better notes.",
+  "abstract_top": 707.8897637795277
+ },
+ {
+  "file": "sample2.pdf",
+  "title": "Entering Foreign Markets: Going Direct or Using Partners",
+  "authors": "C. Placeholder, D. Demo",
+  "journal": "Sample Review of International Business, 4(1), 2025",
+  "abstract": "Firms entering a foreign market choose between selling directly and working through local partners such as agents and distributors. This sample paper, written for the M2 demonstration library, summarises the trade-offs in control, cost and local knowledge.",
+  "abstract_top": 685.8897637795277
+ },
+ {
+  "file": "sample3.pdf",
+  "title": "Why Some New Products Spread Faster Across Countries",
+  "authors": "E. Specimen",
+  "journal": "Sample Marketing Letters, 8(2), 2024",
+  "abstract": "New products take off at different speeds in different countries. This short sample paper, written for the M2 demonstration library, outlines the roles of income, culture and openness to new ideas.",
+  "abstract_top": 707.8897637795277
+ }
+]
