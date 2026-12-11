@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:m2/api/auth.dart';
+import 'package:m2/data/db.dart';
 import 'package:m2/main.dart' as app;
 
 import 'app_test.dart' show pumpFor, waitFor, tap, step;
@@ -11,6 +13,13 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('M2: sign-in page opens', (t) async {
+    // iOS keeps the saved sign-in even when the app is deleted: sign out first.
+    await Db.instance.open();
+    await Auth.instance.load();
+    if (Auth.instance.isSignedIn) {
+      await Auth.instance.signOut();
+      Db.instance.wipe();
+    }
     app.main();
     await pumpFor(t, 3000);
     await waitFor(t, find.text('Sign in with Mendeley'));
