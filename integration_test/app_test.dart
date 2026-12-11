@@ -6,6 +6,7 @@
 //   flutter test integration_test/app_test.dart -d emulator-5554 `
 //     --dart-define=M2_CLIENT_ID=… --dart-define=M2_CLIENT_SECRET=… --dart-define=M2_DEV_REFRESH_TOKEN=…
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:m2/api/mendeley.dart';
@@ -113,6 +114,8 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('M2: every screen and function', (t) async {
+    // Sideways, as on a desk (the tests expect the three-column layout).
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     app.main();
     await pumpFor(t, 3000);
 

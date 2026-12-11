@@ -68,7 +68,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() {});
   }
 
-  bool get _wide => MediaQuery.sizeOf(context).width >= 1000;
+  /// Room for a details column beside the list: only on a sideways tablet, and only if the paper
+  /// list keeps a readable width (large iPads upright, or big text, open details on their own page).
+  bool get _wide {
+    final size = MediaQuery.sizeOf(context);
+    if (size.height > size.width) return false;
+    final side = _sidebar ? 260 * _grow + 15 : 15;
+    return size.width - side - 420 * _grow >= 300;
+  }
   // Side panes grow a little with the chosen text size so names stay readable.
   double get _grow => (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.4);
 
