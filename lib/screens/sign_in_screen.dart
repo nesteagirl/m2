@@ -70,10 +70,12 @@ class _MendeleyWebSignInState extends State<_MendeleyWebSignIn> {
           onPageFinished: (u) async {
             debugPrint('M2 sign-in page loaded: ${Uri.parse(u).host}${Uri.parse(u).path}');
             if (!kReleaseMode) {
-              await Future<void>.delayed(const Duration(seconds: 4));
-              final text = await _web.runJavaScriptReturningResult(
-                  "(document.title + ' | ' + (document.body ? document.body.innerText : '')).substring(0, 300)");
-              debugPrint('M2 sign-in page shows: $text');
+              for (var i = 1; i <= 6; i++) {
+                await Future<void>.delayed(const Duration(seconds: 5));
+                final text = await _web.runJavaScriptReturningResult(
+                    "(document.title + ' | ' + (document.body ? document.body.innerText : '')).replace(/\\s+/g,' ').substring(0, 200)");
+                debugPrint('M2 sign-in page shows after ${i * 5}s: $text');
+              }
             }
           },
           onWebResourceError: (e) => debugPrint('M2 sign-in page error: ${e.errorCode} ${e.description}'),

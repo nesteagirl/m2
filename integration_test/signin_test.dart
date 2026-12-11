@@ -26,7 +26,7 @@ void main() {
     debugPrint('M2TEST SHOT welcome');
     await pumpFor(t, 3000);
     await tap(t, find.text('Sign in with Mendeley'));
-    await pumpFor(t, 12000);
+    await pumpFor(t, 34000);
     expect(t.takeException(), isNull);
     debugPrint('M2TEST SHOT signin');
     await pumpFor(t, 4000);
