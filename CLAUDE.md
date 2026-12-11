@@ -55,7 +55,7 @@ $appstore = "$env:USERPROFILE\Development\AppStore\tools\appstore.ps1"
 & $appstore publish .\build\app\outputs\flutter-apk\app-release.apk -Changelog "What changed"
 ```
 
-Package `com.agalica.m2`; 1.0.0 to 1.0.6 published 12/11/2026 (admins only until Brian picks who has it).
+Package `com.agalica.m2`; 1.0.0 to 1.0.7 published 12/11/2026 (admins only until Brian picks who has it).
 
 Group libraries: tested 12/11/2026 with integration_test/group_test.dart against a private test group
 ("M2 TEST group - safe to delete", deleted afterwards: recreate it with one paper and PDF to rerun); adding a paper while a group is shown puts it in that group.
@@ -70,7 +70,7 @@ Group libraries: tested 12/11/2026 with integration_test/group_test.dart against
 
 ## Scopus search
 
-- The main search box has a choice in front of it: My library (filters as you type), Mendeley or Scopus (search on Enter; results replace the paper list). The + button only imports PDFs and adds by DOI. Each person enters their own Elsevier key (menu → Scopus key),
+- The main search box fills the top bar, with a choice in front of it (icon only when space is tight): My library (filters as you type), Mendeley catalogue or Scopus (search on Enter; results replace the paper list). The + button only imports PDFs and adds by DOI. Each person enters their own Elsevier key (menu → Scopus key),
   kept in the tablet's secure storage. Brian's key is in Dropbox\Development\Keys\scopus-key.txt (also ~/.secrets/scopus-key.txt); it works without an
   institution token, gives the STANDARD view only (no abstracts) and no filter counts (facets refused).
 - Filters (years, document type, subject area, source type, language, open access, final versions, journal,
@@ -83,3 +83,5 @@ Group libraries: tested 12/11/2026 with integration_test/group_test.dart against
 
 Sharing a PDF into M2 from another app.
 
+
+Side panel: hidden by its button (panel icon, top left of the paper list or search results) or a left swipe on the panel; remembered on the tablet.

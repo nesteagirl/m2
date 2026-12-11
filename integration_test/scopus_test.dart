@@ -162,6 +162,16 @@ void main() {
     await tap(t, find.byTooltip('Show side panel'));
     expect(find.text('Favourites'), findsOneWidget);
     expect(Db.instance.meta('sidebar_hidden'), isNull);
+    step('  left swipe on the panel hides it');
+    await t.fling(find.byKey(const Key('sidebar')), const Offset(-300, 0), 1500);
+    await pumpFor(t);
+    expect(find.text('Favourites'), findsNothing);
+    await tap(t, find.byTooltip('Show side panel'));
+    expect(find.text('Favourites'), findsOneWidget);
+    step('  a vertical scroll of the panel does not hide it');
+    await t.drag(find.byKey(const Key('sidebar')), const Offset(0, -300));
+    await pumpFor(t);
+    expect(Db.instance.meta('sidebar_hidden'), isNull);
 
     step('Delete the test paper');
     await Mendeley.instance.delete('/documents/$id');

@@ -95,77 +95,95 @@ class _LibraryScreenState extends State<LibraryScreen> {
       },
     );
 
+    // Side panel button: top left of the area beside the panel.
+    void showSidebar(bool show) {
+      setState(() => _sidebar = show);
+      _db.setMeta('sidebar_hidden', show ? null : '1');
+    }
+
+    final panelButton = IconButton(
+      icon: const SidePanelIcon(),
+      tooltip: _sidebar ? t['sidebar.hide'] : t['sidebar.show'],
+      onPressed: () => showSidebar(!_sidebar),
+    );
+
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(_sidebar ? Icons.menu_open : Icons.menu),
-          tooltip: _sidebar ? t['sidebar.hide'] : t['sidebar.show'],
-          onPressed: () {
-            setState(() => _sidebar = !_sidebar);
-            _db.setMeta('sidebar_hidden', _sidebar ? null : '1');
-          },
-        ),
-        title: Row(children: [
-          const Text('M2'),
-          const SizedBox(width: 24),
-          Expanded(
-            child: LayoutBuilder(builder: (context, box) {
-            // Show the source's name only when the box still leaves room to type.
-            final scale = MediaQuery.textScalerOf(context).scale(1);
-            final label = box.maxWidth >= 400 * scale;
-            String name(String s) => s == 'scopus' ? 'Scopus' : t['src.$s'];
-            const icons = {'library': Icons.library_books_outlined, 'mendeley': Icons.public, 'scopus': Icons.travel_explore};
-            return TextField(
-              controller: _searchCtl,
-              textInputAction: TextInputAction.search,
-              style: Theme.of(context).textTheme.bodyLarge,
-              decoration: InputDecoration(
-                hintText: t['search.hint.$_source'],
-                prefixIconConstraints: const BoxConstraints(minHeight: 40),
-                prefixIcon: PopupMenuButton<String>(
-                  key: const Key('search-source'),
-                  tooltip: name(_source),
-                  initialValue: _source,
-                  onSelected: _setSource,
-                  itemBuilder: (_) => [
-                    for (final s in ['library', 'mendeley', 'scopus'])
-                      PopupMenuItem(
-                        value: s,
-                        child: Row(children: [Icon(icons[s]), const SizedBox(width: 12), Text(name(s))]),
+        title: Row(
+          children: [
+            const Text('M2'),
+            const SizedBox(width: 24),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // Show the source's name only when the box still leaves room to type.
+                  final scale = MediaQuery.textScalerOf(context).scale(1);
+                  final label = box.maxWidth >= 400 * scale;
+                  String name(String s) => s == 'scopus' ? 'Scopus' : t['src.$s'];
+                  const icons = {
+                    'library': Icons.library_books_outlined,
+                    'mendeley': Icons.public,
+                    'scopus': Icons.travel_explore,
+                  };
+                  return TextField(
+                    controller: _searchCtl,
+                    textInputAction: TextInputAction.search,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                    decoration: InputDecoration(
+                      hintText: t['search.hint.$_source'],
+                      prefixIconConstraints: const BoxConstraints(minHeight: 40),
+                      prefixIcon: PopupMenuButton<String>(
+                        key: const Key('search-source'),
+                        tooltip: name(_source),
+                        initialValue: _source,
+                        onSelected: _setSource,
+                        itemBuilder: (_) => [
+                          for (final s in ['library', 'mendeley', 'scopus'])
+                            PopupMenuItem(
+                              value: s,
+                              child: Row(children: [Icon(icons[s]), const SizedBox(width: 12), Text(name(s))]),
+                            ),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 12, right: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icons[_source]),
+                              if (label) ...[
+                                const SizedBox(width: 6),
+                                Text(name(_source), style: Theme.of(context).textTheme.bodyLarge),
+                              ],
+                              const Icon(Icons.arrow_drop_down),
+                            ],
+                          ),
+                        ),
                       ),
-                  ],
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 12, right: 6),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(icons[_source]),
-                      if (label) ...[const SizedBox(width: 6), Text(name(_source), style: Theme.of(context).textTheme.bodyLarge)],
-                      const Icon(Icons.arrow_drop_down),
-                    ]),
-                  ),
-                ),
-                suffixIcon: IconButton(
-                  icon: Icon(_searchCtl.text.isEmpty ? Icons.search : Icons.close),
-                  tooltip: _searchCtl.text.isEmpty ? null : t['common.clear'],
-                  onPressed: () => _searchCtl.text.isEmpty
-                      ? (_source == 'library' ? null : _online.currentState?.search(_searchCtl.text))
-                      : setState(() {
-                          _searchCtl.clear();
-                          _search = '';
-                        }),
-                ),
-                isDense: true,
-                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(24))),
+                      suffixIcon: IconButton(
+                        icon: Icon(_searchCtl.text.isEmpty ? Icons.search : Icons.close),
+                        tooltip: _searchCtl.text.isEmpty ? null : t['common.clear'],
+                        onPressed: () => _searchCtl.text.isEmpty
+                            ? (_source == 'library' ? null : _online.currentState?.search(_searchCtl.text))
+                            : setState(() {
+                                _searchCtl.clear();
+                                _search = '';
+                              }),
+                      ),
+                      isDense: true,
+                      border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(24))),
+                    ),
+                    onChanged: (v) => setState(() {
+                      if (_source == 'library') _search = v;
+                    }),
+                    onSubmitted: (v) {
+                      if (_source != 'library') _online.currentState?.search(v);
+                    },
+                  );
+                },
               ),
-              onChanged: (v) => setState(() {
-                if (_source == 'library') _search = v;
-              }),
-              onSubmitted: (v) {
-                if (_source != 'library') _online.currentState?.search(v);
-              },
-            );
-            }),
-          ),
-        ]),
+            ),
+          ],
+        ),
         actions: [
           const SizedBox(width: 8),
           if (_source == 'library')
@@ -218,18 +236,26 @@ class _LibraryScreenState extends State<LibraryScreen> {
       body: Row(
         children: [
           if (_sidebar) ...[
-            SizedBox(
-              width: 260 * _grow,
-              child: _Sidebar(
-                view: _view,
-                onView: (v) {
-                  // Picking a library view goes back to searching the library.
-                  if (_source != 'library') _setSource('library');
-                  setState(() {
-                    _view = v;
-                    _selected = null;
-                  });
-                },
+            // A left swipe on the panel hides it; the panel button brings it back.
+            GestureDetector(
+              key: const Key('sidebar'),
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragEnd: (d) {
+                if ((d.primaryVelocity ?? 0) < -200) showSidebar(false);
+              },
+              child: SizedBox(
+                width: 260 * _grow,
+                child: _Sidebar(
+                  view: _view,
+                  onView: (v) {
+                    // Picking a library view goes back to searching the library.
+                    if (_source != 'library') _setSource('library');
+                    setState(() {
+                      _view = v;
+                      _selected = null;
+                    });
+                  },
+                ),
               ),
             ),
             const VerticalDivider(width: 1),
@@ -241,10 +267,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 scopus: _source == 'scopus',
                 folderId: _view.startsWith('folder:') ? _view.substring(7) : null,
                 groupId: _view.startsWith('group:') ? _view.substring(6) : null,
+                leading: panelButton,
               ),
             )
           else
-            Expanded(child: list),
+            Expanded(
+              child: Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(padding: const EdgeInsets.only(left: 4), child: panelButton),
+                  ),
+                  Expanded(child: list),
+                ],
+              ),
+            ),
           if (_wide && _source == 'library') ...[
             const VerticalDivider(width: 1),
             SizedBox(
@@ -260,6 +297,39 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
     );
   }
+}
+
+/// The side panel symbol: a rounded window with a bar down its left side (as in the Claude desktop app).
+class SidePanelIcon extends StatelessWidget {
+  const SidePanelIcon({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final icon = IconTheme.of(context);
+    final size = icon.size ?? 24;
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(painter: _SidePanelPainter(icon.color ?? Theme.of(context).colorScheme.onSurface)),
+    );
+  }
+}
+
+class _SidePanelPainter extends CustomPainter {
+  _SidePanelPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24;
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8 * s
+      ..strokeCap = StrokeCap.round;
+    canvas.drawRRect(RRect.fromLTRBR(3 * s, 4 * s, 21 * s, 20 * s, Radius.circular(3 * s)), pen);
+    canvas.drawLine(Offset(9 * s, 4 * s), Offset(9 * s, 20 * s), pen);
+  }
+
+  @override
+  bool shouldRepaint(_SidePanelPainter old) => old.color != color;
 }
 
 Future<bool> confirm(BuildContext context, String message, {String? ok}) async {

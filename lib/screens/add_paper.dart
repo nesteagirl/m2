@@ -191,8 +191,10 @@ class _DoiDialogState extends State<_DoiDialog> {
 /// Online search results shown on the main screen in place of the paper list, for the main search
 /// box when it is set to Mendeley or Scopus. Papers added go to the folder or group being viewed.
 class OnlineSearchPane extends StatefulWidget {
-  const OnlineSearchPane({super.key, required this.scopus, this.folderId, this.groupId});
+  const OnlineSearchPane({super.key, required this.scopus, this.folderId, this.groupId, this.leading});
   final bool scopus;
+  /// Shown at the start of the pane's top bar (the side panel button).
+  final Widget? leading;
   final String? folderId;
   final String? groupId;
   @override
@@ -315,9 +317,10 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
     final results = _results;
 
     final bar = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: EdgeInsets.fromLTRB(widget.leading == null ? 16 : 4, 4, 16, 4),
       child: Row(
         children: [
+          if (widget.leading != null) ...[widget.leading!, const SizedBox(width: 4)],
           Text(_scopus ? 'Scopus' : t['src.mendeley'], style: theme.textTheme.titleSmall),
           const SizedBox(width: 16),
           if (_scopus) ...[
