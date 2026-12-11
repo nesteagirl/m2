@@ -5,6 +5,7 @@ import '../api/auth.dart';
 import '../config.dart';
 import '../l10n/strings.dart';
 import '../services/demo.dart';
+import 'about.dart';
 
 /// First screen: explains M2 and signs in with the person's own Mendeley account.
 class SignInScreen extends StatelessWidget {
@@ -54,6 +55,13 @@ class SignInScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(t['demo.explain'], style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 24),
+              Text(t['about.independent'], style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: () => showAbout(context),
+                child: Text(t['menu.about']),
+              ),
             ]),
           ),
         ),

@@ -7,6 +7,7 @@ import '../data/library.dart';
 import '../data/sync.dart';
 import '../l10n/strings.dart';
 import '../services/appearance.dart';
+import 'about.dart';
 import '../services/demo.dart';
 import '../services/text_size.dart';
 import 'add_paper.dart';
@@ -261,6 +262,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 showAppearanceDialog(context);
               } else if (v == 'scopus') {
                 showScopusKeyDialog(context);
+              } else if (v == 'about') {
+                showAbout(context);
               } else if (v == 'signout') {
                 await _signOut();
               }
@@ -270,6 +273,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               PopupMenuItem(value: 'textSize', child: Text(t['menu.textSize'])),
               PopupMenuItem(value: 'display', child: Text(t['menu.display'])),
               PopupMenuItem(value: 'scopus', child: Text(t['menu.scopus'])),
+              PopupMenuItem(value: 'about', child: Text(t['menu.about'])),
               PopupMenuItem(value: 'signout', child: Text(t[Demo.active ? 'demo.leave' : 'menu.signout'])),
             ],
           ),
