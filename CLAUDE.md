@@ -133,3 +133,5 @@ Themes: labels on highlighted passages. Mendeley keeps no text on highlights, so
 Archive reasons: archiving asks "Why?" (one tap on earlier reasons, type a new one, or Skip); kept as the tag "Archived: <reason>"; the Tags list shows counts.
 Find duplicates (menu): same DOI, or same title and year; unwanted copies go to the Trash, never deleted outright.
 Tested with integration_test/themes_test.dart (sample library).
+
+Shared search log (M2 + Claude Code): a library entry titled "Search log" with the tag "search-log" (found by that tag, id remembered); its Notes get one line per search: "• YYYY-MM-DD HH:MM | M2 | Scopus | <full Scopus query incl. filters> | sort: <x> | N results". Papers added from a search get "Found: YYYY-MM-DD HH:MM | M2 | Scopus | <query> | 3rd of N" at the top of their Notes (lib/services/search_log.dart). Claude Code writes the same format with "Claude Code" as the tool. Not used in the sample library. Tested with integration_test/search_log_test.dart.

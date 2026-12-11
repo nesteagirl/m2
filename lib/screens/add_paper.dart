@@ -13,6 +13,7 @@ import '../data/sync.dart';
 import '../services/demo.dart';
 import '../services/pdf_finder.dart';
 import '../services/rankings.dart';
+import '../services/search_log.dart';
 import '../l10n/strings.dart';
 import 'scopus_filters_sheet.dart';
 
@@ -281,6 +282,14 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
           _total = r.total;
           if (!more) _added.clear();
         });
+        if (!more) {
+          SearchLog.search(
+            database: 'Scopus',
+            query: _filters.query(_query),
+            filters: _filters.sort == 'relevancy' ? null : 'sort: ${_filters.sort}',
+            results: r.total,
+          );
+        }
       } else {
         final r = await Mendeley.instance.searchCatalog(_query);
         setState(() {
@@ -288,6 +297,7 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
           _total = r.length;
           _added.clear();
         });
+        SearchLog.search(database: 'Mendeley catalogue', query: _query, results: r.length);
       }
     } on ScopusError catch (e) {
       if (mounted) {
@@ -326,6 +336,13 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
       _added.add(i);
       if (doi != null) _haveDois = {..._haveDois, doi.toLowerCase()};
     });
+    SearchLog.found(
+      id,
+      database: _scopus ? 'Scopus' : 'Mendeley catalogue',
+      query: _scopus ? _filters.query(_query) : _query,
+      rank: i + 1,
+      results: _total,
+    );
     Sync.instance.run();
     if (doi != null) findPdfFor(context, id, doi);
   }
