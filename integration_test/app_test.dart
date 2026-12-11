@@ -48,6 +48,11 @@ Future<void> waitGone(WidgetTester t, Finder f, {int seconds = 40}) async {
 }
 
 Future<void> tap(WidgetTester t, Finder f, [int ms = 600]) async {
+  // On iPad the on-screen keyboard moves dialogs while it slides; let it close first.
+  if (t.view.viewInsets.bottom > 0) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await pumpFor(t, 800);
+  }
   // Items in a long list may have been scrolled away (and not built): scroll lists back to the top.
   for (var i = 0; i < 10 && f.evaluate().isEmpty; i++) {
     for (final sc in find.byType(Scrollable).evaluate().toList()) {
