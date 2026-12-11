@@ -581,13 +581,33 @@ class _PaperList extends StatelessWidget {
               selected: id == selected,
               onTap: () => onTap(id),
               // Unread: bold dark title. Read: plain, greyed title.
-              leading: Icon(
-                !(d['_has_file'] as bool)
-                    ? Icons.description_outlined
-                    : (d['_offline'] as bool)
-                    ? Icons.offline_pin
-                    : Icons.picture_as_pdf_outlined,
-                color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
+              // PDF status: PDF icon with a green tick (on this tablet) or a cloud (only in Mendeley);
+              // nothing when there is no PDF.
+              leading: SizedBox(
+                width: 32,
+                child: !(d['_has_file'] as bool)
+                    ? null
+                    : Tooltip(
+                        message: (d['_offline'] as bool) ? t['pdf.onTablet'] : t['pdf.inMendeley'],
+                        child: Stack(clipBehavior: Clip.none, children: [
+                          Icon(
+                            (d['_offline'] as bool) ? Icons.picture_as_pdf : Icons.picture_as_pdf_outlined,
+                            size: 28,
+                            color: (d['_offline'] as bool) ? theme.colorScheme.primary : theme.colorScheme.outline,
+                          ),
+                          Positioned(
+                            right: -4,
+                            bottom: -4,
+                            child: Container(
+                              decoration: BoxDecoration(color: theme.colorScheme.surface, shape: BoxShape.circle),
+                              padding: const EdgeInsets.all(1),
+                              child: (d['_offline'] as bool)
+                                  ? const Icon(Icons.check_circle, size: 14, color: Color(0xFF2E9B4F))
+                                  : Icon(Icons.cloud, size: 14, color: theme.colorScheme.outline),
+                            ),
+                          ),
+                        ]),
+                      ),
               ),
               title: Text(
                 (d['title'] as String?)?.trim().isNotEmpty == true ? d['title'] as String : t['paper.untitled'],
