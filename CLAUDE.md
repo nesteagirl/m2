@@ -128,3 +128,8 @@ Demo mode ("Try with sample papers"): three sample papers written for M2 (assets
 App Store submission pack: docs/APP-STORE.md, PRIVACY.md (public), docs/store-screenshots.
 
 App Store: 1.0.16 (17) submitted for review 12/12/2026 (manual release after approval). Store texts in docs/APP-STORE.md.
+
+Themes: labels on highlighted passages. Mendeley keeps no text on highlights, so a passage's themes and comment live in a small note pinned at the highlight's start, "[Theme: X] [Theme: Y] comment" (lib/services/themes.dart); themes are also added as paper tags. Side panel THEMES lists them with counts; a theme shows every passage with its quote (read from the PDF), comment and citation; tap opens the PDF at that page.
+Archive reasons: archiving asks "Why?" (one tap on earlier reasons, type a new one, or Skip); kept as the tag "Archived: <reason>"; the Tags list shows counts.
+Find duplicates (menu): same DOI, or same title and year; unwanted copies go to the Trash, never deleted outright.
+Tested with integration_test/themes_test.dart (sample library).

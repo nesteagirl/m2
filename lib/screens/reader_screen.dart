@@ -1,3 +1,5 @@
+import '../services/themes.dart';
+import 'theme_picker.dart';
 import 'listen_bar.dart';
 
 import 'dart:ui' as ui;
@@ -23,9 +25,11 @@ const highlightColours = <Map<String, int>>[
 /// Reads one PDF: highlights in colour, notes on the page, night mode and search. Everything is
 /// saved on the tablet straight away and sent to Mendeley at the next sync.
 class ReaderScreen extends StatefulWidget {
-  const ReaderScreen({super.key, required this.docId, required this.path});
+  const ReaderScreen({super.key, required this.docId, required this.path, this.page});
   final String docId;
   final String path;
+  /// Open at this page (from the Themes view).
+  final int? page;
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
@@ -141,38 +145,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final boxes = _lineBoxes(ranges);
     await sel.clearTextSelection();
     if (boxes.isEmpty) return;
-    String? note;
-    if (withNote && mounted) {
-      note = await promptText(context, Strings.of(context)['ann.addComment']);
-      if (note == null) return;
-    }
     final doc = _db.document(widget.docId);
-    _lib.addAnnotation({
+    final h = _lib.addAnnotation({
       'document_id': widget.docId,
       'type': 'highlight',
       'positions': boxes,
       'color': highlightColours[_colour],
       'group_id': ?doc?['group_id'],
     });
-    // Mendeley has no comments on highlights (it turns them into notes and drops the highlight), so
-    // a comment is a separate note anchored where the highlighted text starts.
-    if (note != null && note.trim().isNotEmpty) {
-      final start = boxes.first['top_left'] as Map;
-      final x = (start['x'] as num).toDouble(), y = (start['y'] as num).toDouble();
-      _lib.addAnnotation({
-        'document_id': widget.docId,
-        'type': 'sticky_note',
-        'text': note.trim(),
-        'color': highlightColours[_colour],
-        'positions': [
-          {
-            'top_left': {'x': x, 'y': y},
-            'bottom_right': {'x': x + 20, 'y': y - 20},
-            'page': boxes.first['page'],
-          },
-        ],
-        'group_id': ?doc?['group_id'],
-      });
+    // Themes and comment: Mendeley keeps no text on a highlight, so they go in a small note pinned
+    // where the highlighted text starts (see Themes).
+    if (!mounted) return;
+    final picked = await showThemePicker(context, focusComment: withNote);
+    if (picked != null && (picked.themes.isNotEmpty || picked.comment.isNotEmpty)) {
+      Themes.set(h, picked.themes, picked.comment);
     }
   }
 
@@ -228,6 +214,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     ),
                 ],
               ),
+            if (isHighlight) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('edit-themes'),
+                onPressed: () => Navigator.pop(c, 'themes'),
+                icon: const Icon(Icons.sell_outlined),
+                label: Text(() {
+                  final th = Themes.parse(Themes.noteFor(a, _db.annotations(widget.docId))?['text'] as String?);
+                  return th.isEmpty ? t['theme.title'] : th.join(' · ');
+                }()),
+              ),
+            ],
             const SizedBox(height: 12),
             if (!isHighlight)
               TextField(
@@ -259,7 +257,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       ),
     );
+    if (result == 'themes' && mounted) {
+      final note = Themes.noteFor(a, _db.annotations(widget.docId));
+      final picked = await showThemePicker(context,
+          selected: Themes.parse(note?['text'] as String?), comment: Themes.strip(note?['text'] as String?));
+      if (picked != null) Themes.set(a, picked.themes, picked.comment);
+      return;
+    }
     if (result == 'delete') {
+      // A highlight's pinned theme/comment note goes with it.
+      if (isHighlight) {
+        final note = Themes.noteFor(a, _db.annotations(widget.docId));
+        if (note != null) _lib.deleteAnnotation(note['id'] as String);
+      }
       _lib.deleteAnnotation(a['id'] as String);
     } else if (!isHighlight && result == 'save' && ctl.text.trim() != (a['text'] ?? '')) {
       if (!isHighlight && ctl.text.trim().isEmpty) {
@@ -525,7 +535,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 pagePaintCallbacks: [_paintHighlights, _searcher.pageTextMatchPaintCallback],
                 pageOverlaysBuilder: _noteOverlays,
                 textSelectionParams: const PdfTextSelectionParams(enabled: true),
-                onViewerReady: (_, _) => _loadQuotes(),
+                onViewerReady: (_, controller) {
+                  _loadQuotes();
+                  if (widget.page case final p? when p > 1) {
+                    controller.goToPage(pageNumber: p, anchor: PdfPageAnchor.top, duration: Duration.zero);
+                  }
+                },
                 customizeContextMenuItems: (params, items) {
                   if (params.contextMenuFor != PdfViewerPart.selectedText) return;
                   items.insertAll(0, [

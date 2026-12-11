@@ -359,6 +359,16 @@ class Db extends ChangeNotifier {
     return r == null ? null : jsonDecode(r['json'] as String) as Map<String, dynamic>;
   }
 
+  /// Highlights and page notes of all papers not in the Trash, by paper (one query).
+  Map<String, List<Map<String, dynamic>>> pageAnnotationsByDocument() {
+    final out = <String, List<Map<String, dynamic>>>{};
+    for (final r in _db.select('''SELECT a.document_id, a.json FROM annotations a JOIN documents d ON d.id = a.document_id
+        WHERE d.trashed = 0 AND a.type IN ('highlight','sticky_note')''')) {
+      (out[r['document_id'] as String] ??= []).add(jsonDecode(r['json'] as String) as Map<String, dynamic>);
+    }
+    return out;
+  }
+
   List<Map<String, dynamic>> annotations(String docId) => _db
       .select('SELECT json FROM annotations WHERE document_id=? ORDER BY last_modified', [docId])
       .map((r) => jsonDecode(r['json'] as String) as Map<String, dynamic>)

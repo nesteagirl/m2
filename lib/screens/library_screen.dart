@@ -8,6 +8,10 @@ import '../data/sync.dart';
 import '../l10n/strings.dart';
 import '../services/appearance.dart';
 import 'about.dart';
+import 'duplicates_screen.dart';
+import 'archive_reason.dart';
+import 'themes_view.dart';
+import '../services/themes.dart';
 import 'rankings_dialog.dart';
 import '../services/demo.dart';
 import '../services/text_size.dart';
@@ -104,7 +108,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (_selected != null && _db.document(_selected!) == null) _selected = null;
 
     final viewFolder = _view.startsWith('folder:') ? _view.substring(7) : null;
-    final list = _PaperList(
+    final Widget list = _view.startsWith('theme:')
+        ? ThemePassages(key: ValueKey(_view), theme: _view.substring(6))
+        : _PaperList(
       docs: docs,
       selected: _selected,
       inTrash: _view == 'trash',
@@ -112,9 +118,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
       // Archive is a folder in the personal library: not offered for group papers.
       onArchive: _view.startsWith('group:') || _view == 'trash'
           ? null
-          : (id) {
+          : (id) async {
+              final reason = await askArchiveReason(context);
+              if (reason == null || !mounted) return;
               Library.instance.archive(id, folderName: t['paper.archive'], fromFolder: viewFolder);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t['archive.done'])));
+              if (reason.isNotEmpty) {
+                // The reason is kept as a tag, so it syncs and the Tags list counts it.
+                final tags = ((_db.document(id)?['tags'] as List?) ?? const []).cast<String>();
+                Library.instance.setTags(id, [...tags.where((x) => !x.startsWith(archivedTagPrefix)), '$archivedTagPrefix$reason']);
+              }
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t['archive.done'])));
             },
       onDelete: (id) async {
         if (await confirm(context, t['paper.deleteConfirm'], ok: t['paper.deleteForever'])) {
@@ -263,6 +276,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 showAppearanceDialog(context);
               } else if (v == 'scopus') {
                 showScopusKeyDialog(context);
+              } else if (v == 'duplicates') {
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DuplicatesScreen()));
               } else if (v == 'rankings') {
                 showRankingsDialog(context);
               } else if (v == 'about') {
@@ -277,6 +292,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               PopupMenuItem(value: 'display', child: Text(t['menu.display'])),
               PopupMenuItem(value: 'scopus', child: Text(t['menu.scopus'])),
               PopupMenuItem(value: 'rankings', child: Text(t['rank.title'])),
+              PopupMenuItem(value: 'duplicates', child: Text(t['dup.title'])),
               PopupMenuItem(value: 'about', child: Text(t['menu.about'])),
               PopupMenuItem(value: 'signout', child: Text(t[Demo.active ? 'demo.leave' : 'menu.signout'])),
             ],
@@ -490,6 +506,8 @@ class _Sidebar extends StatelessWidget {
     final folders = db.folders();
     final groups = db.groups();
     final tags = db.tags();
+    final themes = Map.fromEntries(
+        Themes.all().entries.toList()..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase())));
 
     Widget item(String v, IconData icon, String label, {int? count, double indent = 0}) => ListTile(
       dense: true,
@@ -546,8 +564,11 @@ class _Sidebar extends StatelessWidget {
         ...tree(null, 0),
         if (groups.isNotEmpty) header(t['view.groups']),
         for (final g in groups) item('group:${g['id']}', Icons.group_outlined, g['name'] as String),
+        if (themes.isNotEmpty) header(t['view.themes']),
+        for (final e in themes.entries)
+          item('theme:${e.key}', Icons.sell_outlined, e.key, count: e.value.length),
         if (tags.isNotEmpty) header(t['view.tags']),
-        for (final tag in tags) item('tag:$tag', Icons.label_outline, tag),
+        for (final tag in tags) item('tag:$tag', Icons.label_outline, tag, count: db.count('tag:$tag')),
       ],
     );
   }
