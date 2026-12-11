@@ -149,16 +149,47 @@ class Speaker extends ChangeNotifier {
         pages = Db.instance.pageTexts(id);
       }
     }
-    return articleText(pages);
+    final body = articleText(pages);
+    final title = (d?['title'] as String?)?.trim();
+    return title == null || title.isEmpty || body.isEmpty ? body : '$title. $body';
   }
 
-  /// The article's text made fit for listening: lines joined, words split across lines rejoined,
-  /// and the reference list at the end left out.
+  /// The article's text made fit for listening: starts at the Abstract (or Introduction) so the
+  /// publisher's cover page, download notices and copyright lines are skipped; page numbers and
+  /// headers or footers repeated on many pages are left out; words split across lines are
+  /// rejoined; and the reference list at the end is left out.
   static String articleText(List<String> pages) {
-    var t = pages.join('\n');
+    String key(String l) => l.trim().toLowerCase().replaceAll(RegExp(r'\d+'), '#');
+    final seen = <String, int>{};
+    for (final p in pages) {
+      for (final k in p.split('\n').map(key).where((k) => k.isNotEmpty).toSet()) {
+        seen[k] = (seen[k] ?? 0) + 1;
+      }
+    }
+    final repeatAt = pages.length >= 4 ? (pages.length * 0.3).ceil().clamp(3, 1 << 30) : 1 << 30;
+    final pageNumber = RegExp(r'^\s*(page\s*)?\d{1,4}(\s*(of|/)\s*\d{1,4})?\s*$', caseSensitive: false);
+    var t = pages
+        .map((p) => p
+            .split('\n')
+            .where((l) => !pageNumber.hasMatch(l))
+            .where((l) => l.trim().length > 120 || (seen[key(l)] ?? 0) < repeatAt)
+            .join('\n'))
+        .join('\n');
     final refs = RegExp(r'\n\s*(References|REFERENCES|Bibliography|BIBLIOGRAPHY|Works Cited|参考文献|參考文獻)\s*\n');
     final last = refs.allMatches(t).lastOrNull;
     if (last != null && last.start > t.length * 0.4) t = t.substring(0, last.start);
+    // Start at the Abstract, else the Introduction, if found early in the text.
+    for (final heading in [
+      RegExp(r'(^|\n)\s*(Abstract|ABSTRACT|Summary|SUMMARY|摘要)\b'),
+      // The Introduction only as a heading on its own line (not the word inside a sentence).
+      RegExp(r'(^|\n)\s*(\d\.?\s*|I\.\s*)?(Introduction|INTRODUCTION|引言|前言)\s*(\n|$)'),
+    ]) {
+      final m = heading.firstMatch(t);
+      if (m != null && m.start < t.length * 0.3) {
+        t = t.substring(m.start);
+        break;
+      }
+    }
     t = t.replaceAllMapped(RegExp(r'(\w)-\n(\w)'), (m) => '${m[1]}${m[2]}');
     t = t.replaceAll(RegExp(r'\s*\n\s*'), ' ').replaceAll(RegExp(r'[ \t]+'), ' ');
     return t.trim();

@@ -6,6 +6,7 @@ import '../data/db.dart';
 import '../data/library.dart';
 import '../data/sync.dart';
 import '../l10n/strings.dart';
+import '../services/appearance.dart';
 import '../services/text_size.dart';
 import 'add_paper.dart';
 import 'offline_screen.dart';
@@ -241,6 +242,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OfflineScreen()));
               } else if (v == 'textSize') {
                 showTextSizeDialog(context);
+              } else if (v == 'display') {
+                showAppearanceDialog(context);
               } else if (v == 'scopus') {
                 showScopusKeyDialog(context);
               } else if (v == 'signout') {
@@ -255,6 +258,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             itemBuilder: (_) => [
               PopupMenuItem(value: 'offline', child: Text(t['menu.offline'])),
               PopupMenuItem(value: 'textSize', child: Text(t['menu.textSize'])),
+              PopupMenuItem(value: 'display', child: Text(t['menu.display'])),
               PopupMenuItem(value: 'scopus', child: Text(t['menu.scopus'])),
               PopupMenuItem(value: 'signout', child: Text(t['menu.signout'])),
             ],
@@ -582,8 +586,8 @@ class _PaperList extends StatelessWidget {
                   ),
                 SlidableAction(
                   onPressed: (_) => onDelete(id),
-                  backgroundColor: theme.colorScheme.error,
-                  foregroundColor: theme.colorScheme.onError,
+                  backgroundColor: const Color(0xFFC62828), // strong red in light and dark
+                  foregroundColor: Colors.white,
                   icon: Icons.delete_forever_outlined,
                   label: t['common.delete'],
                 ),

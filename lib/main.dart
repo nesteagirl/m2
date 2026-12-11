@@ -9,6 +9,7 @@ import 'data/sync.dart';
 import 'l10n/strings.dart';
 import 'screens/library_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'services/appearance.dart';
 import 'services/text_size.dart';
 import 'services/update_service.dart';
 
@@ -37,6 +38,8 @@ class _M2AppState extends State<M2App> with WidgetsBindingObserver {
     if (_signedIn) Sync.instance.start();
     Sync.instance.addListener(_onSync);
     TextSize.instance.addListener(_rebuild);
+    Appearance.instance.addListener(_rebuild);
+    AppLanguage.instance.addListener(_rebuild);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
   }
@@ -100,6 +103,7 @@ class _M2AppState extends State<M2App> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true, brightness: Brightness.light),
       darkTheme: ThemeData(colorSchemeSeed: seed, useMaterial3: true, brightness: Brightness.dark),
+      themeMode: Appearance.instance.value,
       supportedLocales: Strings.supportedLocales,
       localizationsDelegates: const [
         Strings.delegate,
@@ -108,6 +112,12 @@ class _M2AppState extends State<M2App> with WidgetsBindingObserver {
         GlobalCupertinoLocalizations.delegate,
       ],
       localeResolutionCallback: Strings.resolve,
+      // Tests only (--dart-define=M2_TEST_LANG=zh-Hans / zh-Hant): start in that language.
+      locale: switch (const String.fromEnvironment('M2_TEST_LANG')) {
+        'zh-Hans' => const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+        'zh-Hant' => const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        _ => AppLanguage.instance.locale,
+      },
       home: _signedIn
           ? LibraryScreen(onSignedOut: () => setState(() => _signedIn = false))
           : SignInScreen(onSignedIn: () {
