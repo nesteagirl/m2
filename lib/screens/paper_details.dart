@@ -1,3 +1,4 @@
+import '../services/rankings.dart';
 import 'listen_bar.dart';
 
 import 'dart:async';
@@ -204,6 +205,8 @@ class _PaperDetailsState extends State<PaperDetails> {
           [d['volume'], d['issue'], d['pages']].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
         ),
         field('DOI', ids['doi']),
+        if (Rankings.of(issns: [ids['issn'] as String?], title: d['source'] as String?) case final r when r.isNotEmpty)
+          field(t['rank.field'], Rankings.label(r)),
         if ((d['abstract'] as String?)?.trim().isNotEmpty == true) _Abstract(text: d['abstract'] as String),
         const Divider(height: 32),
         Text(t['paper.tags'], style: theme.textTheme.titleSmall),

@@ -44,6 +44,9 @@ class Db extends ChangeNotifier {
         seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, target TEXT NOT NULL,
         payload TEXT NOT NULL, created TEXT NOT NULL, attempts INTEGER DEFAULT 0, last_error TEXT);
       CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS rankings(scheme TEXT, issn TEXT, title TEXT, rating TEXT);
+      CREATE INDEX IF NOT EXISTS ix_rank_issn ON rankings(issn);
+      CREATE INDEX IF NOT EXISTS ix_rank_title ON rankings(title);
       CREATE INDEX IF NOT EXISTS ix_ann_doc ON annotations(document_id);
       CREATE INDEX IF NOT EXISTS ix_files_doc ON files(document_id);
     ''');
@@ -286,6 +289,41 @@ class Db extends ChangeNotifier {
 
   void replaceFileId(String oldId, Map<String, dynamic> server) {
     _db.execute('UPDATE files SET id=?, filehash=?, size=? WHERE id=?', [server['id'], server['filehash'], server['size'], oldId]);
+  }
+
+  // ---------- journal rankings (lists the person imported) ----------
+  void replaceRankings(String scheme, List<({String title, List<String> issns, String rating})> rows) {
+    _db.execute('BEGIN');
+    _db.execute('DELETE FROM rankings WHERE scheme=?', [scheme]);
+    final st = _db.prepare('INSERT INTO rankings(scheme,issn,title,rating) VALUES(?,?,?,?)');
+    for (final r in rows) {
+      if (r.issns.isEmpty) {
+        st.execute([scheme, null, r.title, r.rating]);
+      } else {
+        for (final i in r.issns) {
+          st.execute([scheme, i, r.title, r.rating]);
+        }
+      }
+    }
+    st.close();
+    _db.execute('COMMIT');
+  }
+
+  /// Ratings for a journal by any of its ISSNs, else by its (normalised) title: scheme → rating.
+  Map<String, String> rankingFor(List<String> issns, String? title) {
+    final out = <String, String>{};
+    if (issns.isNotEmpty) {
+      for (final r in _db.select(
+          'SELECT scheme, rating FROM rankings WHERE issn IN (${List.filled(issns.length, '?').join(',')})', issns)) {
+        out[r['scheme'] as String] = r['rating'] as String;
+      }
+    }
+    if (title != null && title.isNotEmpty) {
+      for (final r in _db.select('SELECT scheme, rating FROM rankings WHERE title=?', [title])) {
+        out.putIfAbsent(r['scheme'] as String, () => r['rating'] as String);
+      }
+    }
+    return out;
   }
 
   // ---------- full text ----------

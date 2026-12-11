@@ -146,6 +146,7 @@ class Scopus {
       // Shown in the results only; not saved to Mendeley.
       '_cited_by': int.tryParse('${e['citedby-count']}'),
       '_open_access': e['openaccessFlag'] == true || e['openaccess'] == '1',
+      '_eissn': e['prism:eIssn'],
     }..removeWhere((k, v) => v == null);
   }
 }

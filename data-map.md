@@ -19,6 +19,7 @@ Nothing. M2 has no server and no database of its own.
 | Data | Why |
 |---|---|
 | The signed-in user's Mendeley library, and the PDFs of folders they tick | On the tablet only, so it can be read and annotated with no connection (on a plane). Changes go back to Mendeley at the next sync; Mendeley stays the master copy. |
+| Journal-quality lists (AJG/ABS, VHB) the person imports as CSV | On the tablet only, to show each journal's rating and filter search results by quality. The lists are not part of M2; each person imports their own copy under the publishers' terms. |
 
 ## Offers
 

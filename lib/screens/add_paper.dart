@@ -12,6 +12,7 @@ import '../data/library.dart';
 import '../data/sync.dart';
 import '../services/demo.dart';
 import '../services/pdf_finder.dart';
+import '../services/rankings.dart';
 import '../l10n/strings.dart';
 import 'scopus_filters_sheet.dart';
 
@@ -206,6 +207,17 @@ class OnlineSearchPane extends StatefulWidget {
 
 class OnlineSearchPaneState extends State<OnlineSearchPane> {
   String _query = '';
+  int _quality = int.tryParse(Db.instance.meta('quality_min') ?? '') ?? -1;
+
+  int _shownCount(List<Map<String, dynamic>> results) => results
+      .where((r) =>
+          (Rankings.best(Rankings.of(
+                issns: [(r['identifiers'] as Map?)?['issn'] as String?, r['_eissn'] as String?],
+                title: r['source'] as String?,
+              )) ??
+              -1) >=
+          _quality)
+      .length;
   List<Map<String, dynamic>>? _results;
   int _total = 0;
   bool _busy = false;
@@ -358,9 +370,35 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
               items: [for (final v in ScopusFilters.sorts) DropdownMenuItem(value: v, child: Text(t['scSort.$v']))],
             ),
           ],
+          if (Rankings.lists().isNotEmpty) ...[
+            const SizedBox(width: 12),
+            DropdownButton<int>(
+              key: const Key('quality'),
+              value: _quality,
+              underline: const SizedBox(),
+              onChanged: (v) {
+                setState(() => _quality = v!);
+                Db.instance.setMeta('quality_min', v! < 0 ? null : '$v');
+              },
+              items: [
+                DropdownMenuItem(value: -1, child: Text(t['quality.any'])),
+                for (var l = 0; l < Rankings.levels.length; l++)
+                  DropdownMenuItem(
+                    value: l,
+                    child: Text(t.f('quality.atLeast', {'r': l == 4 ? '4*' : '${Rankings.levels[l]}+'})),
+                  ),
+              ],
+            ),
+          ],
           const Spacer(),
           if (_scopus && results != null && results.isNotEmpty)
-            Text(t.f('scopus.count', {'n': results.length, 'total': _total}), style: theme.textTheme.bodySmall),
+            Text(
+              [
+                t.f('scopus.count', {'n': results.length, 'total': _total}),
+                if (_quality >= 0) t.f('quality.shown', {'n': _shownCount(results)}),
+              ].join(' · '),
+              style: theme.textTheme.bodySmall,
+            ),
         ],
       ),
     );
@@ -389,11 +427,23 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
     } else if (results.isEmpty) {
       body = Center(child: Text(t['add.noResults']));
     } else {
+      // Journal ratings from the person's imported lists, and the quality filter.
+      final rated = [
+        for (final r in results)
+          Rankings.of(
+            issns: [(r['identifiers'] as Map?)?['issn'] as String?, r['_eissn'] as String?],
+            title: r['source'] as String?,
+          ),
+      ];
+      final shown = [
+        for (var i = 0; i < results.length; i++)
+          if (_quality < 0 || (Rankings.best(rated[i]) ?? -1) >= _quality) i,
+      ];
       body = ListView.separated(
-        itemCount: results.length + (_scopus && results.length < _total ? 1 : 0),
+        itemCount: shown.length + (_scopus && results.length < _total ? 1 : 0),
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) {
-          if (i == results.length) {
+          if (i == shown.length) {
             return Padding(
               padding: const EdgeInsets.all(16),
               child: Center(
@@ -404,10 +454,12 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
               ),
             );
           }
-          final r = results[i];
+          final idx = shown[i];
+          final r = results[idx];
           final have = _inLibrary(r);
           final authors = Db.authorsText(r);
           final extras = [
+            if (rated[idx].isNotEmpty) Rankings.label(rated[idx]),
             if (r['_cited_by'] != null) t.f('scopus.citedBy', {'n': r['_cited_by']}),
             if (r['_open_access'] == true) t['scopus.openAccess'],
           ].join(' · ');
@@ -421,11 +473,11 @@ class OnlineSearchPaneState extends State<OnlineSearchPane> {
               ].where((s) => s.isNotEmpty).join('\n'),
             ),
             isThreeLine: true,
-            trailing: _added.contains(i)
+            trailing: _added.contains(idx)
                 ? const Icon(Icons.check)
                 : have
                 ? Text(t['scopus.inLibrary'], style: theme.textTheme.bodySmall)
-                : FilledButton.tonal(onPressed: () => _add(i), child: Text(t['add.add'])),
+                : FilledButton.tonal(onPressed: () => _add(idx), child: Text(t['add.add'])),
           );
         },
       );

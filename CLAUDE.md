@@ -113,11 +113,16 @@ Listen: the Listen button on paper details reads the abstract; the Listen button
 
 Abstract on the details page has its own A−/A+ buttons (80-240 %, kept on the tablet), on top of the app text size. Tested with integration_test/abstract_test.dart.
 
-App icon: Dropbox\Development\Icons\Mendeley_Reader_Icons (Android res and iOS AppIcon.appiconset copied in).
+App icon: Dropbox\Development\Icons\M2_reader_icons (no Mendeley branding, for App Review); the iOS 1024 icon is trimmed 60 px per side so its own rounded corners do not show inside Apple's mask.
 
 Sync button: green cloud with a tick when everything is synced.
 
 Scopus key window: optional InstToken; 'Save and check' tests what the key may do (full = abstracts via COMPLETE view, basic, refused, offline), remembered on the tablet; searches use the COMPLETE view (with abstracts) only when allowed.
-iPad (App Store Connect name "M2 Reader", bundle com.agalica.m2, iPad only): on the MacBook (brian@10.188.10.33) run ~/Desktop/release-ipad-m2.sh, which works over SSH with nothing from Brian. It builds with ENABLE_SELF_UPDATE=false, signs with the "Apple Development: Created via API" certificate (expires 12/11/2027) kept in its own keychain (m2-build, password in ~/Desktop/Development/Keys/m2-build), and Apple signs for distribution and uploads using the Admin API key "M2 builds" (XSVXNDV3BT; .p8 in Dropbox\Development\Keys). Git on the Mac cannot reach GitHub over SSH: send code with a git bundle from this PC. Raise the build number in pubspec.yaml before each upload. Xcode 27 is needed for uploads from April 2027. First TestFlight build: 1.0.14 (15), 12/11/2026.
+iPad (App Store Connect name "M2 Reader", bundle com.agalica.m2, iPad only): on the MacBook (brian@10.188.10.33) run ~/Desktop/release-ipad-m2.sh, which works over SSH with nothing from Brian. It builds with ENABLE_SELF_UPDATE=false, signs with the "Apple Development: Created via API" certificate (expires 12/11/2027) kept in its own keychain (m2-build, password in ~/Desktop/Development/Keys/m2-build; Apple's WWDR intermediate certificates are imported there too, or signing fails with "unable to build chain"), and Apple signs for distribution and uploads using the Admin API key "M2 builds" (XSVXNDV3BT; .p8 in Dropbox\Development\Keys). Git on the Mac cannot reach GitHub over SSH: send code with a git bundle from this PC. Raise the build number in pubspec.yaml before each upload. Xcode 27 is needed for uploads from April 2027. First TestFlight build: 1.0.14 (15), 12/11/2026; 1.0.15 (16) was the first fully hands-off release.
 
 Layout: the details column shows beside the list only on a sideways tablet and only if the list keeps 300 points; upright (and large iPads upright) details open on their own page.
+
+Journal rankings (menu → Journal rankings): the person imports AJG (ABS) and/or VHB lists as CSV; title/ISSN/rating columns and the kind are detected; one scale 1-4* (VHB D-A+). Ratings show on Scopus/catalogue results and paper details; the "Rated N+" filter applies to loaded results. Test files (a VHB Marketing area list converted to CSV, and an illustrative AJG-style sample) are in Dropbox\Development\M2-test-data, never in the public repo; integration_test/rankings_test.dart reads them from the device's /data/local/tmp.
+PDFs for added papers: Elsevier full text with the Scopus key (+InstToken), then Unpaywall (contact address from --dart-define=M2_UNPAYWALL_EMAIL, read at build time from Keys\m2-unpaywall-email.txt, which Brian creates).
+Demo mode ("Try with sample papers"): three sample papers written for M2 (assets/demo), nothing queued or synced; for App Review and trying M2 without an account.
+App Store submission pack: docs/APP-STORE.md, PRIVACY.md (public), docs/store-screenshots.
