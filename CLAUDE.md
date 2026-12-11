@@ -126,3 +126,5 @@ Journal rankings (menu → Journal rankings): the person imports AJG (ABS) and/o
 PDFs for added papers: Elsevier full text with the Scopus key (+InstToken; Brian's basic key is refused full text, AUTHENTICATION_ERROR, so it needs an institution token), then Unpaywall (contact address from --dart-define=M2_UNPAYWALL_EMAIL, read at build time from Keys\m2-unpaywall-email.txt, which Brian creates).
 Demo mode ("Try with sample papers"): three sample papers written for M2 (assets/demo), nothing queued or synced; for App Review and trying M2 without an account.
 App Store submission pack: docs/APP-STORE.md, PRIVACY.md (public), docs/store-screenshots.
+
+App Store: 1.0.16 (17) submitted for review 12/12/2026 (manual release after approval). Store texts in docs/APP-STORE.md.
